@@ -462,6 +462,16 @@ button { font-family: inherit; }
 .verify li b { color: var(--ink); }
 .verify .fine { margin: 0 0 10px; }
 
+/* ── 처음이신가요? 사용법 · 공개 페이지 링크 ── */
+.howto { margin-top: 8px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 0 11px; }
+.howto summary { padding: 9px 0; font-size: 12px; font-weight: 700; color: var(--accent-dark); cursor: pointer; }
+.howto ol { margin: 0 0 9px; padding-left: 18px; }
+.howto li { font-size: 12px; line-height: 1.55; color: var(--muted); margin-bottom: 4px; }
+.howto li b { color: var(--ink); font-weight: 700; }
+.extlink { color: var(--accent); font-weight: 700; font-size: 11px; text-decoration: none; white-space: nowrap; }
+.extlink:hover { text-decoration: underline; }
+.qlink { color: var(--accent); font-weight: 700; font-size: 11px; text-decoration: none; margin-left: 4px; }
+
 /* ── 이번 주 글쓰기 플랜 카드 (첫 화면) ── */
 .plan-card { margin-top: 12px; border: 1.5px solid #b9d8d2; background: linear-gradient(180deg, #f3faf8 0%, #ffffff 60%); }
 .plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin-bottom: 4px; }

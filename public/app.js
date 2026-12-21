@@ -959,7 +959,8 @@
       (done ? ' · 측정 완료 ' + esc(done) + ' KST' : '') +
       (m.methodology_version ? ' · 방법론 v' + esc(m.methodology_version) : '') + '<br>' +
       '이 카테고리와 하위 카테고리 질문의 주간 인용 데이터입니다.' +
-      (data.weeks && data.weeks.length ? ' 보관 주 ' + data.weeks.length + '주.' : '') + '</div></div>';
+      (data.weeks && data.weeks.length ? ' 보관 주 ' + data.weeks.length + '주.' : '') +
+      ' <a class="extlink" href="https://www.genrank.com/ko-kr/c/' + encodeURIComponent(cat.key) + '" target="_blank" rel="noopener noreferrer">GenRank.com 공개 페이지↗</a></div></div>';
     if (source === "snapshot-stale") {
       html += '<div class="notice-stale">실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다.' +
         (data.generated_at ? ' (스냅샷 수집 ' + esc(fmtKstShort(data.generated_at)) + ' KST)' : '') +
@@ -1371,7 +1372,8 @@
       out += '<div class="dc-qlist">' + qbs.slice(0, 3).map(function (qb, i) {
         var label = INTENT_LABELS[qb.intent] || null;
         return '<div class="dc-qitem' + (i === 0 ? ' best' : '') + '">' +
-          '<div class="dc-qtitle">' + (i === 0 ? '<span class="dc-qbadge">공략 질문</span>' : '') + '“' + esc(qb.text) + '”' + (label ? ' <em>' + esc(label) + '</em>' : '') + '</div>' +
+          '<div class="dc-qtitle">' + (i === 0 ? '<span class="dc-qbadge">공략 질문</span>' : '') + '“' + esc(qb.text) + '”' + (label ? ' <em>' + esc(label) + '</em>' : '') +
+          ' <a class="extlink" href="https://www.genrank.com/ko-kr/q/' + encodeURIComponent(qb.slug) + '" target="_blank" rel="noopener noreferrer" aria-label="GenRank.com에서 이 질문의 출처 보기">↗</a></div>' +
           '<div class="dc-qmodels">' + qb.rows.map(function (r) {
             var cls = r.cited === null ? 'na' : (r.cited ? 'hit' : 'miss');
             return '<span class="qm ' + cls + '">' + esc(r.label) + (r.cited === null ? '' : (r.cited ? ' ✓' : ' ✗')) + '</span>';
@@ -1630,6 +1632,7 @@
     if (tw.length > 1) {
       rows.push(['최근 ' + tw.length + '주 추이', tw.map(function (c) { var s = channelStatus(c); return c.week_start + ' AI ' + s.aiCount + '곳 · 답변 ' + s.respTotal + '개'; }).join(' → ')]);
     }
+    rows.push(['독립 대조용 공개 페이지', '카테고리 https://www.genrank.com/ko-kr/c/' + data.key + ' · 질문 ' + (((data.questions && data.questions.questions) || []).slice(0, 3).map(function (q) { return q && q.slug ? 'https://www.genrank.com/ko-kr/q/' + q.slug : ''; }).filter(Boolean).join(' · ') || '—')]);
     var html = '<details class="verify"><summary>화면 수치의 API 원시값 보기 (검증용)</summary><ul>';
     rows.forEach(function (r) { html += '<li><b>' + esc(r[0]) + '</b> — ' + esc(r[1]) + '</li>'; });
     html += '</ul><p class="fine">모든 값은 이 카테고리의 GenRank API v2 응답(JSON)에서 그대로 읽어 표시했습니다. · 출처: GenRank.com</p></details>';
@@ -1649,7 +1652,8 @@
     out += '<ul class="q-list">' + list.slice(0, limit).map(function (q) {
       var intent = q.intent ? '<span class="badge-intent" title="API intent: ' + esc(q.intent) + '">' + esc(INTENT_LABELS[q.intent] || q.intent) + '</span>' : "";
       var retired = q.status === "retired" ? '<span class="badge-intent badge-retired">종료</span>' : "";
-      return '<li><span class="qmark" aria-hidden="true">Q</span><span>' + esc(q.text || q.slug || "") + intent + retired + '</span></li>';
+      var qlink = q.slug ? ' <a class="qlink" href="https://www.genrank.com/ko-kr/q/' + encodeURIComponent(q.slug) + '" target="_blank" rel="noopener noreferrer" aria-label="GenRank.com에서 이 질문의 출처 보기">↗</a>' : "";
+      return '<li><span class="qmark" aria-hidden="true">Q</span><span>' + esc(q.text || q.slug || "") + intent + retired + qlink + '</span></li>';
     }).join("") + '</ul>';
     if (list.length > 8) {
       out += '<button type="button" class="btn secondary more-btn" data-action="more-q">' + (state.qExpanded ? "접기" : (list.length - 8) + "개 더 보기") + '</button>';
