@@ -1,6 +1,11 @@
 /* 「AI가 읽는 곳」 프런트엔드 — 의존성 없는 바닐라 JS
  * 데이터 출처: GenRank.com (한국어 주간 지수 API v2)
- * 같은 *.pages.dev 도메인의 /api/category/{key} Workers 프록시를 통해 불러온다.
+ *
+ * - 첫 진입: data/bootstrap.js(window.__AIREADS_BOOT__)에 들어 있는 기본 카테고리
+ *   (software-social-dating) 스냅샷을 네트워크 대기·로딩 화면 없이 동기 렌더하고,
+ *   곧바로 백그라운드에서 /api/category/{key} 로 최신화한다.
+ * - 대표 카테고리 6개는 정적 스냅샷(data/snapshots/*.json)을 먼저 보여 주고 API로 최신화한다.
+ * - ★ 저장한 카테고리는 매주 월요일 새 측정 주마다 '내 채널 리포트'에서 변동을 다시 확인한다.
  */
 (function () {
   "use strict";
@@ -54,6 +59,17 @@
 
   var MODEL_COLORS = ["#2563eb", "#03c55a", "#b45309", "#7c3aed", "#ea580c", "#0e7490"];
 
+  // 인용 페이지 제목 패턴 (API의 urls[].title 문자열만 키워드로 단순 집계 — 수치 가공 없음)
+  var TITLE_PATTERNS = [
+    { id: "recommend", label: "추천·TOP", re: /추천|top\s*\d+|베스트|best|인기/i },
+    { id: "rank", label: "순위·비교", re: /순위|랭킹|ranking|비교|\bvs\b|차이/i },
+    { id: "review", label: "후기·실사용", re: /후기|리뷰|사용기|실사용|체험|써 ?본/i },
+    { id: "guide", label: "가이드·정리", re: /가이드|방법|어떻게|총정리|정리|완벽|꿀팁|체크리스트/i },
+    { id: "question", label: "질문형", re: /\?|뭐야|무엇|어떤|어디|왜|얼마|있을까|될까/ },
+    { id: "fresh", label: "최신·연도", re: /20\d\d|최신|업데이트|신규/ },
+    { id: "price", label: "가격·비용", re: /가격|요금|비용|무료|할인/ }
+  ];
+
   var LS_SAVED = "aireads.saved.v1";
   var LS_CHANNEL = "aireads.channel.v1";
   var LS_CUSTOM = "aireads.custom.v1";
@@ -65,11 +81,19 @@
     meta: null,
     currentKey: null,
     data: null,
+    source: null,          // "api" | "boot" | "snapshot" | "snapshot-stale"
     channel: "naver",
     customDomain: "",
     saved: [],
     loadToken: 0,
-    qExpanded: false
+    reportToken: 0,
+    qExpanded: false,
+    view: "diagnose",      // "diagnose" | "report"
+    bootSnapshots: {},     // key -> bundle (첫 페인트·리포트용 로컬 스냅샷)
+    catalogLoaded: false,
+    pendingHash: null,
+    revisit: null,
+    report: { loading: false, items: [], before: null }
   };
 
   function $(id) { return document.getElementById(id); }
@@ -85,6 +109,14 @@
       var x = new URL(u);
       return x.protocol === "http:" || x.protocol === "https:" ? x.href : "#";
     } catch (e) { return "#"; }
+  }
+
+  /* API title에 섞여 오는 HTML 엔티티를 표시용으로만 되돌린다 */
+  function cleanText(s) {
+    return String(s === null || s === undefined ? "" : s)
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">").replace(/&quot;/gi, '"')
+      .replace(/&#0*39;/g, "'").replace(/&#x27;/gi, "'").replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&");
   }
 
   function sum(arr) { return arr.reduce(function (a, b) { return a + (b || 0); }, 0); }
@@ -161,49 +193,120 @@
     return state.meta && state.meta.latest ? state.meta.latest.week_start : null;
   }
 
+  function savedEntry(key) {
+    for (var i = 0; i < state.saved.length; i++) if (state.saved[i].key === key) return state.saved[i];
+    return null;
+  }
+
   /* ───────── 초기화 ───────── */
   function init() {
     loadLocal();
     bindEvents();
+    var boot = window.__AIREADS_BOOT__ || null;
+    if (boot && boot.meta && boot.models && boot.snapshots && boot.snapshots[REPS[0]]) {
+      applyBoot(boot);          // 첫 페인트: 스냅샷으로 동기 렌더 (네트워크 대기 없음)
+      loadCatalog();             // 검색용 622개 카테고리 목록 (로컬 파일, 비동기)
+      refreshMeta();             // /api/meta 로 측정 주 신선도 갱신
+    } else {
+      initFromFiles();           // 부트 파일이 없을 때의 예비 경로
+    }
+  }
 
-    Promise.all([
-      fetch("data/categories.json").then(function (r) { if (!r.ok) throw new Error("categories"); return r.json(); }),
-      fetch("data/models.json").then(function (r) { if (!r.ok) throw new Error("models"); return r.json(); }),
-      fetch("data/meta.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; })
-    ]).then(function (res) {
-      var cats = res[0], models = res[1], meta = res[2];
-      state.categories = cats.categories || [];
-      state.categories.forEach(function (c) { state.catByKey.set(c.key, c); });
-      state.models = (models && models.models) || [];
-      state.meta = meta;
-
-      renderWeekline();
-      renderRepChips();
-      renderSaved();
-      renderChannelChips();
-
-      var hashKey = decodeURIComponent((location.hash || "").replace(/^#/, ""));
-      var last = state.saved.length ? state.saved[0].key : null;
-      var initial = state.catByKey.has(hashKey) ? hashKey :
-        (last && state.catByKey.has(last) && state.catByKey.get(last).questions > 0 ? last : null);
-      if (!initial) {
-        // 저장한 카테고리 중 질문이 있는 첫 항목, 없으면 대표 1번
-        var savedWithQ = state.saved.find(function (s) { var c = state.catByKey.get(s.key); return c && c.questions > 0; });
-        initial = savedWithQ ? savedWithQ.key : REPS[0];
-      }
-      selectCategory(initial, { fromHash: true });
-
-      // 측정 주 신선도: /api/meta로 최신 완료 시각을 조용히 갱신
-      fetch("/api/meta").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
-        if (m && m.ok && m.latest && m.latest.week_start) {
-          state.meta = Object.assign({}, state.meta || {}, m);
-          renderWeekline();
-          renderSaved();
-        }
-      }).catch(function () {});
-    }).catch(function () {
-      $("stateBox").innerHTML = '<div class="card error-card"><h3>화면을 준비하지 못했습니다</h3><p>정적 데이터 파일을 불러오지 못했습니다. 새로고침해 주세요.</p><button class="btn" onclick="location.reload()">새로고침</button></div>';
+  function applyBoot(boot) {
+    state.meta = boot.meta || null;
+    state.models = (boot.models && boot.models.models) || [];
+    (boot.reps || []).forEach(function (c) { if (c && c.key) state.catByKey.set(c.key, c); });
+    Object.keys(boot.snapshots || {}).forEach(function (k) {
+      var b = snapshotToBundle(boot.snapshots[k]);
+      b._source = "snapshot";
+      state.bootSnapshots[k] = b;
     });
+
+    renderWeekline();
+    renderLoopline();
+    renderRepChips();
+    renderSaved();
+    renderChannelChips();
+    updateReportCount();
+    applyView();
+
+    var hashKey = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+    if (hashKey && !state.catByKey.has(hashKey)) state.pendingHash = hashKey;
+    var initial = chooseInitial(hashKey && state.catByKey.has(hashKey) ? hashKey : null);
+    selectCategory(initial, { fromHash: true });
+  }
+
+  function initFromFiles() {
+    fetch("data/models.json").then(function (r) { if (!r.ok) throw new Error("models"); return r.json(); })
+      .then(function (models) {
+        state.models = (models && models.models) || [];
+        return fetch("data/meta.json").then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
+      })
+      .then(function (meta) {
+        state.meta = meta;
+        return fetch("data/categories.json").then(function (r) { if (!r.ok) throw new Error("categories"); return r.json(); });
+      })
+      .then(function (cats) {
+        state.categories = cats.categories || [];
+        state.categories.forEach(function (c) { state.catByKey.set(c.key, c); });
+        state.catalogLoaded = true;
+        renderWeekline(); renderLoopline(); renderRepChips(); renderSaved(); renderChannelChips(); updateReportCount(); applyView();
+        var hashKey = decodeURIComponent((location.hash || "").replace(/^#/, ""));
+        var initial = chooseInitial(hashKey);
+        selectCategory(initial, { fromHash: true });
+        refreshMeta();
+      })
+      .catch(function () {
+        $("stateBox").innerHTML = '<div class="card error-card"><h3>화면을 준비하지 못했습니다</h3><p>정적 데이터 파일을 불러오지 못했습니다. 새로고침해 주세요.</p><button class="btn" onclick="location.reload()">새로고침</button></div>';
+      });
+  }
+
+  function chooseInitial(hashKey) {
+    var last = state.saved.length ? state.saved[0].key : null;
+    var initial = state.catByKey.has(hashKey) ? hashKey :
+      (last && state.catByKey.has(last) && (state.catByKey.get(last).questions > 0) ? last : null);
+    if (!initial) {
+      var savedWithQ = null;
+      for (var i = 0; i < state.saved.length; i++) {
+        var c = state.catByKey.get(state.saved[i].key);
+        if (c && c.questions > 0) { savedWithQ = state.saved[i]; break; }
+      }
+      initial = savedWithQ ? savedWithQ.key : REPS[0];
+    }
+    return initial;
+  }
+
+  function loadCatalog() {
+    fetch("data/categories.json")
+      .then(function (r) { if (!r.ok) throw new Error("categories"); return r.json(); })
+      .then(function (cats) {
+        state.categories = cats.categories || [];
+        state.categories.forEach(function (c) { state.catByKey.set(c.key, c); });
+        state.catalogLoaded = true;
+        renderRepChips();
+        renderSaved();
+        if (state.pendingHash) {
+          var k = state.pendingHash;
+          state.pendingHash = null;
+          if (state.catByKey.has(k)) selectCategory(k, { fromHash: true });
+        }
+        updateReportCount();
+        renderLoopline();
+      })
+      .catch(function () {});
+  }
+
+  function refreshMeta() {
+    fetch("/api/meta").then(function (r) { return r.ok ? r.json() : null; }).then(function (m) {
+      if (m && m.ok && m.latest && m.latest.week_start) {
+        state.meta = Object.assign({}, state.meta || {}, m);
+        renderWeekline();
+        renderSaved();
+        renderLoopline();
+        updateReportCount();
+        if (state.view === "report" && state.report.items.length) renderReport();
+      }
+    }).catch(function () {});
   }
 
   function renderWeekline() {
@@ -219,6 +322,31 @@
       (done ? ' · 완료 ' + esc(done) + ' KST' : (l.status === "running" ? ' · 집계 중' : '')) + '</span>';
   }
 
+  /* 주간 재방문 루프 안내 (첫 화면에 항상 보이는 한 줄) */
+  function staleSavedCount() {
+    var lw = latestWeek();
+    if (!lw) return 0;
+    return state.saved.filter(function (s) { return s.week && s.week < lw; }).length;
+  }
+
+  function renderLoopline() {
+    var el = $("loopline");
+    if (!el) return;
+    var n = state.saved.length;
+    var fresh = staleSavedCount();
+    if (!n) {
+      el.innerHTML = '<span class="lp-ico" aria-hidden="true">↻</span>매주 월요일 새 측정 주 갱신 — 카테고리를 <b>☆ 저장</b>하면 새 측정 주마다 내 채널 인용 변동을 알려 드립니다';
+      return;
+    }
+    if (fresh > 0) {
+      el.className = "loopline fresh";
+      el.innerHTML = '<span class="lp-ico" aria-hidden="true">↻</span><b>새 측정 주 도착</b> — ★ 저장한 카테고리 ' + n + '곳 중 ' + fresh + '곳의 인용 변동을 다시 확인하세요';
+    } else {
+      el.className = "loopline";
+      el.innerHTML = '<span class="lp-ico" aria-hidden="true">↻</span>★ 저장한 카테고리 ' + n + '곳 — 매주 월요일 새 측정 주마다 인용 변동을 다시 확인합니다';
+    }
+  }
+
   /* ───────── 카테고리 칩 · 검색 ───────── */
   function renderRepChips() {
     var box = $("repChips");
@@ -230,8 +358,8 @@
   }
 
   function renderSaved() {
-    var wrap = $("savedWrap"), box = $("savedChips");
-    if (!state.saved.length) { wrap.classList.add("hidden"); box.innerHTML = ""; return; }
+    var wrap = $("savedWrap"), box = $("savedChips"), hint = $("savedHint");
+    if (!state.saved.length) { wrap.classList.add("hidden"); box.innerHTML = ""; if (hint) hint.textContent = ""; return; }
     wrap.classList.remove("hidden");
     var lw = latestWeek();
     box.innerHTML = state.saved.map(function (s) {
@@ -240,9 +368,15 @@
       var isNew = s.week && lw && s.week < lw;
       return '<span class="chip saved-item' + (state.currentKey === s.key ? " active" : "") + '">' +
         '<button type="button" class="chip-main" data-cat="' + esc(s.key) + '"><span class="star" aria-hidden="true">★</span>' + esc(name) +
-        (isNew ? '<span class="badge-new">새 에디션</span>' : '') + '</button>' +
+        (isNew ? '<span class="badge-new">새 측정 주</span>' : '') + '</button>' +
         '<button type="button" class="x" data-unsave="' + esc(s.key) + '" aria-label="' + esc(name) + ' 저장 취소">×</button></span>';
     }).join("");
+    if (hint) {
+      var fresh = staleSavedCount();
+      hint.textContent = fresh > 0
+        ? "새 측정 주가 온 " + fresh + "곳 — 눌러서 이번 주 변동을 확인하세요."
+        : "매주 월요일 새 측정 주마다 변동을 다시 확인합니다.";
+    }
   }
 
   function filterCategories(q) {
@@ -327,6 +461,7 @@
     inp.value = d;
     renderChannelChips();
     if (state.currentKey) rerenderCurrent();
+    if (state.view === "report") { renderReport(); }
   }
 
   function channelMeta(id) {
@@ -357,13 +492,109 @@
     }
   }
 
-  /* ───────── 카테고리 불러오기 ───────── */
+  /* ───────── 채널 인용 통계 (API 원시 카운트의 합·개수만 사용) ───────── */
+  function modelAnswers(cit, modelId) {
+    var a = ((cit && cit.answers) || []).filter(function (x) { return x.model_id === modelId; })[0];
+    return a ? (a.answers || 0) : 0;
+  }
+
+  function channelMatch(cit) {
+    return ((cit && cit.domains) || []).filter(function (d) { return channelMatches(d.domain); });
+  }
+
+  function channelPerModel(matched) {
+    return (state.models || []).map(function (mo) {
+      var total = 0;
+      matched.forEach(function (d) {
+        var b = (d.by_model || []).filter(function (x) { return x.model_id === mo.model_id; })[0];
+        if (b) total += b.responses || 0;
+      });
+      return { label: mo.label, model_id: mo.model_id, n: total };
+    });
+  }
+
+  function channelStatus(cit) {
+    var matched = channelMatch(cit);
+    var perModel = channelPerModel(matched);
+    var active = (state.models || []).filter(function (mo) { return modelAnswers(cit, mo.model_id) > 0; });
+    return {
+      matched: matched,
+      perModel: perModel,
+      active: active,
+      aiCount: perModel.filter(function (x) { return x.n > 0; }).length,
+      respTotal: sum(matched.map(function (d) { return d.responses || 0; })),
+      qMax: Math.max.apply(null, [0].concat(matched.map(function (d) { return d.questions || 0; })))
+    };
+  }
+
+  function baselineOf(st) {
+    return {
+      channel: state.channel,
+      domain: state.channel === "custom" ? state.customDomain : channelMeta(state.channel).desc,
+      matched: st.matched.length > 0,
+      aiCount: st.aiCount,
+      respTotal: st.respTotal
+    };
+  }
+
+  function diffCounts(cit, prev) {
+    if (!prev || !cit) return null;
+    var curMap = {}, prevMap = {};
+    (cit.domains || []).forEach(function (d) { curMap[d.domain] = d.responses || 0; });
+    (prev.domains || []).forEach(function (d) { prevMap[d.domain] = d.responses || 0; });
+    var newN = 0, goneN = 0;
+    Object.keys(curMap).forEach(function (k) { if (!(k in prevMap)) newN++; });
+    Object.keys(prevMap).forEach(function (k) { if (!(k in curMap)) goneN++; });
+    return { newN: newN, goneN: goneN };
+  }
+
+  /* 새 측정 주에 ★ 저장한 카테고리를 다시 열면: 지난 확인 대비 내 채널 변동을 1회 보여 주고 기준을 이번 주로 갱신 */
+  function computeRevisit(cat, data, weekStart) {
+    var s = savedEntry(cat.key);
+    if (!s || !s.week || !weekStart) return null;
+    if (s.week >= weekStart) return null;
+    var st = channelStatus(data.citations || {});
+    var base = baselineOf(st);
+    var sameChannel = s.channel === base.channel && (base.channel !== "custom" || s.domain === base.domain);
+    var rv = {
+      key: cat.key,
+      fromWeek: s.week,
+      toWeek: weekStart,
+      hasBaseline: typeof s.aiCount === "number" && sameChannel,
+      channel: base.channel,
+      domain: base.domain,
+      before: { aiCount: s.aiCount || 0, respTotal: s.respTotal || 0, matched: !!s.matched }
+    };
+    s.week = weekStart;
+    s.channel = base.channel;
+    s.domain = base.domain;
+    s.matched = base.matched;
+    s.aiCount = base.aiCount;
+    s.respTotal = base.respTotal;
+    persistSaved();
+    return rv;
+  }
+
+  function maybeRevisit(cat, data, weekStart) {
+    if (state.revisit && state.revisit.key === cat.key) return state.revisit;
+    var rv = computeRevisit(cat, data, weekStart);
+    if (rv) state.revisit = rv;
+    return state.revisit && state.revisit.key === cat.key ? state.revisit : null;
+  }
+
+  /* ───────── 카테고리 불러오기 (스냅샷 즉시 → API 최신화) ───────── */
   function selectCategory(key, opts) {
     opts = opts || {};
     var cat = state.catByKey.get(key);
     if (!cat) return;
+    if (state.currentKey !== key) state.revisit = null;
     state.currentKey = key;
     state.qExpanded = false;
+    if (state.view !== "diagnose") {
+      state.view = "diagnose";
+      applyView();
+      try { window.scrollTo(0, 0); } catch (e) {}
+    }
     if (!opts.fromHash) {
       try { history.replaceState(null, "", "#" + encodeURIComponent(key)); } catch (e) {}
     }
@@ -376,6 +607,7 @@
     // 질문이 0개인 카테고리(61개): API 호출 없이 빈 상태 안내
     if (!cat.questions) {
       state.data = null;
+      state.source = null;
       showEmptyCategory(cat);
       return;
     }
@@ -385,7 +617,7 @@
   function rerenderCurrent() {
     var cat = state.catByKey.get(state.currentKey);
     if (!cat) return;
-    if (state.data) renderResult(cat, state.data, state.data._source || "api");
+    if (state.data) renderResult(cat, state.data, state.source || "api");
     else if (!cat.questions) showEmptyCategory(cat);
   }
 
@@ -402,63 +634,13 @@
       '<p class="fine" style="text-align:center">' + esc(cat.name) + ' · 이번 주 인용 데이터를 불러오는 중…</p>';
   }
 
-  function loadCategory(key) {
-    var cat = state.catByKey.get(key);
-    var token = ++state.loadToken;
-    showLoading(cat);
-
-    fetch("/api/category/" + encodeURIComponent(key), { headers: { Accept: "application/json" } })
-      .then(function (res) {
-        return res.json().catch(function () { return null; }).then(function (body) {
-          return { res: res, body: body };
-        });
-      })
-      .then(function (r) {
-        if (token !== state.loadToken) return;
-        if (r.res.ok && r.body && r.body.ok) {
-          r.body._source = "api";
-          state.data = r.body;
-          renderResult(cat, r.body, "api");
-          return;
-        }
-        var err = r.body || { code: "HTTP_" + r.res.status, message: "데이터를 불러오지 못했습니다." };
-        if (r.body && r.body.retry_after) err.retry_after = r.body.retry_after;
-        fallbackOrError(cat, err, token);
-      })
-      .catch(function () {
-        if (token !== state.loadToken) return;
-        fallbackOrError(cat, { code: "NETWORK", message: "네트워크에 연결하지 못했습니다. 연결을 확인하고 다시 시도해 주세요." }, token);
-      });
-  }
-
-  function fallbackOrError(cat, err, token) {
-    // 대표 6개 카테고리는 정적 스냅샷(같은 주 데이터)으로 대체 표시
-    if (REPS.indexOf(cat.key) > -1) {
-      fetch("data/snapshots/" + cat.key + ".json")
-        .then(function (r) { if (!r.ok) throw new Error("snapshot"); return r.json(); })
-        .then(function (s) {
-          if (token !== state.loadToken) return;
-          var bundle = snapshotToBundle(s);
-          bundle._source = "snapshot";
-          bundle._fallback_reason = err.message || err.code || "";
-          state.data = bundle;
-          renderResult(cat, bundle, "snapshot");
-        })
-        .catch(function () {
-          if (token !== state.loadToken) return;
-          showError(cat, err);
-        });
-      return;
-    }
-    showError(cat, err);
-  }
-
   function snapshotToBundle(s) {
     var cit = s.citations || {};
     var qs = s.questions || { total: 0, questions: [] };
     return {
       ok: true,
       source: s.source || "GenRank.com",
+      generated_at: s.generated_at || null,
       key: s.key,
       name: s.name,
       week_start: s.week_start || cit.week_start || null,
@@ -471,8 +653,127 @@
     };
   }
 
+  function getLocalSnapshot(key) {
+    if (state.bootSnapshots[key]) return Promise.resolve(state.bootSnapshots[key]);
+    if (REPS.indexOf(key) === -1) return Promise.resolve(null);
+    return fetch("data/snapshots/" + key + ".json")
+      .then(function (r) { if (!r.ok) throw new Error("snapshot"); return r.json(); })
+      .then(function (s) {
+        var b = snapshotToBundle(s);
+        b._source = "snapshot";
+        state.bootSnapshots[key] = b;
+        return b;
+      })
+      .catch(function () { return null; });
+  }
+
+  function fetchApiCategory(key) {
+    return fetch("/api/category/" + encodeURIComponent(key), { headers: { Accept: "application/json" } })
+      .then(function (res) {
+        return res.json().catch(function () { return null; }).then(function (body) {
+          return { res: res, body: body };
+        });
+      })
+      .catch(function () {
+        return { res: { ok: false, status: 0 }, body: null };
+      });
+  }
+
+  function loadCategory(key) {
+    var cat = state.catByKey.get(key);
+    var token = ++state.loadToken;
+
+    // 1) 부트에 들어 있는 기본 카테고리 스냅샷 — 로딩 화면 없이 즉시 렌더
+    if (state.bootSnapshots[key]) {
+      state.data = state.bootSnapshots[key];
+      state.source = "boot";
+      renderResult(cat, state.data, "boot");
+      refreshFromApi(key, token, cat);
+      return;
+    }
+    // 2) 대표 카테고리: 정적 스냅샷 파일을 먼저 받아 렌더한 뒤 API로 최신화
+    if (REPS.indexOf(key) > -1) {
+      getLocalSnapshot(key).then(function (bundle) {
+        if (token !== state.loadToken) return;
+        if (bundle) {
+          state.data = bundle;
+          state.source = "snapshot";
+          renderResult(cat, bundle, "snapshot");
+          refreshFromApi(key, token, cat);
+        } else {
+          state.source = null;
+          showLoading(cat);
+          refreshFromApi(key, token, cat);
+        }
+      });
+      return;
+    }
+    // 3) 그 밖의 카테고리: API 응답을 기다리며 스켈레톤
+    state.source = null;
+    showLoading(cat);
+    refreshFromApi(key, token, cat);
+  }
+
+  function dataSig(d) {
+    if (!d) return "";
+    var c = d.citations || {}, p = d.prev_citations || {};
+    var dom = function (x) { return (x || []).map(function (a) { return a.domain + ":" + (a.responses || 0); }).join(","); };
+    var ans = function (x) { return (x || []).map(function (a) { return a.model_id + "=" + (a.answers || 0) + "/" + (a.cited_answers || 0); }).join(","); };
+    var qs = (d.questions && d.questions.questions) || [];
+    return [d.week_start || "", d.prev_week_start || "", dom(c.domains), ans(c.answers), dom(p.domains), ans(p.answers), qs.length, (d.questions && d.questions.total) || 0].join("|");
+  }
+
+  function refreshFromApi(key, token, cat) {
+    fetchApiCategory(key).then(function (r) {
+      if (token !== state.loadToken) return;
+      if (r.res && r.res.ok && r.body && r.body.ok) {
+        r.body._source = "api";
+        var same = (state.source === "boot" || state.source === "snapshot") && dataSig(state.data) === dataSig(r.body);
+        state.data = r.body;
+        state.source = "api";
+        if (!same) renderResult(cat, r.body, "api");
+        else renderSaved();
+        return;
+      }
+      var err = r.body || {
+        code: r.res && r.res.status ? "HTTP_" + r.res.status : "NETWORK",
+        message: (r.res && r.res.status) ? "데이터를 불러오지 못했습니다." : "네트워크에 연결하지 못했습니다. 연결을 확인하고 다시 시도해 주세요."
+      };
+      if (r.body && r.body.retry_after) err.retry_after = r.body.retry_after;
+      handleApiFailure(cat, err, token);
+    });
+  }
+
+  function handleApiFailure(cat, err, token) {
+    if (token !== state.loadToken) return;
+    // 이미 이번 주 스냅샷을 보여 주고 있으면 그 화면을 유지하고 안내만 붙인다
+    if (state.currentKey === cat.key && state.data && state.data.key === cat.key &&
+      (state.source === "boot" || state.source === "snapshot" || state.source === "snapshot-stale")) {
+      state.source = "snapshot-stale";
+      state.data._fallback_reason = err.message || err.code || "";
+      renderResult(cat, state.data, "snapshot-stale");
+      return;
+    }
+    if (REPS.indexOf(cat.key) > -1) {
+      getLocalSnapshot(cat.key).then(function (b) {
+        if (token !== state.loadToken) return;
+        if (b) {
+          b._fallback_reason = err.message || err.code || "";
+          state.data = b;
+          state.source = "snapshot-stale";
+          renderResult(cat, b, "snapshot-stale");
+        } else {
+          showError(cat, err);
+        }
+      }).catch(function () { if (token === state.loadToken) showError(cat, err); });
+      return;
+    }
+    showError(cat, err);
+  }
+
   function showError(cat, err) {
     state.data = null;
+    state.source = null;
     $("result").classList.add("hidden");
     $("result").innerHTML = "";
     var retry = "";
@@ -518,7 +819,11 @@
     var m = state.meta || {};
     var run = null;
     if (m.runs) run = m.runs.filter(function (r) { return r.week_start === weekStart; })[0] || null;
+    if (!run && m.latest && m.latest.week_start === weekStart) run = m.latest;
     var done = run && run.completed_at ? fmtKstShort(run.completed_at) : "";
+
+    var st = hasData ? channelStatus(cit) : null;
+    var rv = hasData ? maybeRevisit(cat, data, weekStart) : null;
 
     var html = "";
     html += '<div class="result-head">' +
@@ -530,9 +835,11 @@
       (m.methodology_version ? ' · 방법론 v' + esc(m.methodology_version) : '') + '<br>' +
       '이 카테고리와 하위 카테고리 질문의 주간 인용 데이터입니다.' +
       (data.weeks && data.weeks.length ? ' 보관 주 ' + data.weeks.length + '주.' : '') + '</div></div>';
-    if (source === "snapshot") {
-      html += '<div class="notice-stale">실시간 API 대신 이번 주 정적 스냅샷(1차 수집분)을 표시합니다.' +
-        (data._fallback_reason ? ' (' + esc(data._fallback_reason) + ')' : '') + '</div>';
+    if (source === "snapshot-stale") {
+      html += '<div class="notice-stale">실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다.' +
+        (data.generated_at ? ' (스냅샷 수집 ' + esc(fmtKstShort(data.generated_at)) + ' KST)' : '') +
+        (data._fallback_reason ? ' · ' + esc(data._fallback_reason) : '') +
+        ' <button type="button" class="linkbtn" data-retry="' + esc(cat.key) + '">다시 시도</button></div>';
     }
     if (data.stale) {
       html += '<div class="notice-stale">GenRank API가 일시적으로 응답하지 않아 직전에 받아 둔 데이터를 표시합니다.</div>';
@@ -543,12 +850,14 @@
         '<p>이 카테고리(하위 포함)는 이번 주 AI 답변에서 출처 인용이 확인되지 않았습니다. 다음 주 에디션에 다시 확인해 주세요.</p>' +
         '<p class="fine">인용 보장 아님 · 출처: GenRank.com</p></div>';
     } else {
+      html += renderRevisit(rv, st, cit, prev);
       html += '<div class="stat-row">' +
         '<div class="stat"><b>' + totalCited + ' / ' + totalAnswers + '</b><span>답변 중 출처 인용</span></div>' +
         '<div class="stat"><b>' + esc(qTotal) + '</b><span>질문 · 하위 포함</span></div>' +
         '<div class="stat"><b>' + ans.length + '곳</b><span>모델별 최대 ' + maxAsked + '답변</span></div>' +
         '</div>';
-      html += renderChannelHero(data, cit, prev, prevWeek);
+      html += renderChannelHero(data, cit, prev, prevWeek, qs, qTotal, st);
+      html += renderDesignCard(data, cit, prev, qs, qTotal, st);
       html += renderAiCards(cit);
       html += renderTopPages(cit, prev);
       html += renderDiff(cit, prev, prevWeek);
@@ -567,10 +876,44 @@
     var box = $("result");
     box.innerHTML = html;
     box.classList.remove("hidden");
+
+    if (rv) {
+      renderSaved();
+      renderLoopline();
+      updateReportCount();
+    }
+  }
+
+  /* ── 재방문 변동 스트립 ── */
+  function renderRevisit(rv, st, cit, prev) {
+    if (!rv) return "";
+    var d = diffCounts(cit, prev);
+    var curChannel = state.channel === rv.channel && (state.channel !== "custom" || state.customDomain === rv.domain);
+    var out = '<div class="revisit" role="status">' +
+      '<div class="rv-top"><span class="rv-kicker">재방문 변동 · 새 측정 주</span><span class="rv-week">' + esc(rv.fromWeek) + ' 확인 → ' + esc(rv.toWeek) + ' 지금</span></div>';
+    if (rv.hasBaseline && curChannel) {
+      var dAi = st.aiCount - rv.before.aiCount;
+      var dResp = st.respTotal - rv.before.respTotal;
+      out += '<p class="rv-line">지난 확인 때 <b>인용 AI ' + rv.before.aiCount + '곳 · 인용 답변 ' + rv.before.respTotal + '개</b> → 이번 주 <b>인용 AI ' + st.aiCount + '곳 · 인용 답변 ' + st.respTotal + '개</b>';
+      if (dAi || dResp) {
+        out += ' <span class="' + ((dAi + dResp) >= 0 ? "rv-up" : "rv-down") + '">' +
+          (dAi ? ((dAi > 0 ? "▲ AI +" : "▼ AI ") + Math.abs(dAi) + "곳") : "") +
+          (dAi && dResp ? " · " : "") +
+          (dResp ? ((dResp > 0 ? "▲ +" : "▼ ") + dResp + "개") : "") + '</span>';
+      } else {
+        out += ' <span class="rv-same">변동 없음</span>';
+      }
+      out += '</p>';
+    } else {
+      out += '<p class="rv-line">저장한 뒤 처음 맞는 새 측정 주입니다 — 이번 주(' + esc(rv.toWeek) + ') 결과를 기준으로 다시 확인을 시작합니다.</p>';
+    }
+    if (d) out += '<p class="rv-line">이번 주 새로 진입 <b>' + d.newN + '곳</b> · 상위 50곳 밖으로 이탈 <b>' + d.goneN + '곳</b> — 목록은 아래 “지난주와 달라진 점”</p>';
+    out += '<p class="rv-fine">이번 주를 확인한 것으로 기록했습니다. 다음 새 측정 주(월요일 갱신)에 다시 변동을 알려 드립니다.</p></div>';
+    return out;
   }
 
   /* ── 내 채널 히어로 카드 ── */
-  function renderChannelHero(data, cit, prev, prevWeek) {
+  function renderChannelHero(data, cit, prev, prevWeek, qs, qTotal, st) {
     var desc = channelDescriptor();
     var domains = cit.domains || [];
     var prevUrls = new Set();
@@ -583,7 +926,7 @@
         '<div class="hero-empty"><b>어떤 도메인을 찾을까요?</b><p>위 “내 홈페이지” 칸에 도메인(예: myblog.com)을 입력하면, 이번 주 상위 50개 인용 도메인에서 내 채널이 어느 AI에게 인용됐는지 찾아 드립니다.</p></div></section>';
     }
 
-    var matched = domains.filter(function (d) { return channelMatches(d.domain); });
+    var matched = st.matched;
     var head = '<section class="hero card" aria-label="내 채널 진단">' +
       '<span class="kicker">내 채널</span><h3>' + esc(desc.label) + '</h3><div class="dom">' + esc(desc.dom) + '</div>';
 
@@ -591,21 +934,15 @@
       return head +
         '<div class="hero-empty"><b>이번 주 상위 50개 인용 도메인 목록에 없음</b>' +
         '<p>' + esc(desc.dom) + ' 은(는) 이 카테고리의 이번 주 상위 50개 인용 도메인에 없습니다. 목록 밖 도메인이 인용되지 않았다는 뜻은 아니며, 인용을 보장하지 않습니다.</p></div>' +
+        renderHintLine(st, qs, qTotal, false) +
         '<p class="fine">기준: 이번 주 상위 50개 인용 도메인 · 출처: GenRank.com · 인용 보장 아님</p></section>';
     }
 
     var models = state.models;
-    var perModel = models.map(function (mo) {
-      var total = 0;
-      matched.forEach(function (d) {
-        var b = (d.by_model || []).filter(function (x) { return x.model_id === mo.model_id; })[0];
-        if (b) total += b.responses || 0;
-      });
-      return { label: mo.label, model_id: mo.model_id, n: total };
-    });
-    var aiCount = perModel.filter(function (x) { return x.n > 0; }).length;
-    var respTotal = sum(matched.map(function (d) { return d.responses; }));
-    var qMax = Math.max.apply(null, [0].concat(matched.map(function (d) { return d.questions || 0; })));
+    var perModel = st.perModel;
+    var aiCount = st.aiCount;
+    var respTotal = st.respTotal;
+    var qMax = st.qMax;
 
     var pages = [];
     matched.forEach(function (d) {
@@ -638,17 +975,188 @@
       out += '<div class="pages">' + topPages.map(function (p) {
         var isNew = prevExists && !prevUrls.has(p.url);
         return '<a class="page" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer">' +
-          '<div class="ptitle">' + esc(p.title) + (isNew ? '<span class="badge-new">신규</span>' : '') + '</div>' +
+          '<div class="ptitle">' + esc(cleanText(p.title)) + (isNew ? '<span class="badge-new">신규</span>' : '') + '</div>' +
           '<div class="pmeta">' + esc(p.domain) + ' · ' + esc(TYPE_LABELS[p.type] || p.type || "기타") + ' · 인용 답변 ' + p.responses + '개</div></a>';
       }).join("") + '</div>';
     } else {
       out += '<div class="hero-empty"><p>이 채널 도메인은 인용됐지만, 상위 페이지 제목·URL이 이번 주 응답에 포함되지 않았습니다.</p></div>';
     }
 
+    out += renderHintLine(st, qs, qTotal, true);
+
     out += '<p class="fine">이번 주 상위 50개 인용 도메인 목록에서 찾은 결과입니다. 인용 보장 아님.' +
       (matched.length > 1 ? ' 여러 도메인의 합계라 같은 답변이 중복 집계될 수 있습니다.' : '') +
       (prevWeek ? ' “신규”는 지난주(' + esc(prevWeek) + ') 상위 목록에 없던 페이지입니다.' : '') + '</p>';
     out += '</section>';
+    return out;
+  }
+
+  function pickQuestion(qs) {
+    var list = (qs && qs.questions) || [];
+    var active = list.filter(function (q) { return q && q.text && q.status !== "retired"; });
+    return active[0] || list.filter(function (q) { return q && q.text; })[0] || null;
+  }
+
+  /* 다음 글 힌트 1줄 (히어로 카드 안) */
+  function renderHintLine(st, qs, qTotal, matchedAny) {
+    var q = pickQuestion(qs);
+    var activeModels = st.active || [];
+    var missing = st.perModel.filter(function (x) {
+      return x.n === 0 && activeModels.some(function (mo) { return mo.model_id === x.model_id; });
+    });
+    var text;
+    if (!matchedAny) {
+      text = (activeModels.length ? '이번 주 ' + activeModels.length + '개 AI 중 어느 상위 50개 인용 도메인에도 내 채널이 없습니다. ' : '') +
+        (q ? '“' + esc(q.text) + '”에 답하는 글부터 겨냥해 보세요.' : '') + ' → 아래 ‘다음 글 설계’ 참고.';
+    } else if (missing.length) {
+      text = esc(missing.map(function (x) { return x.label; }).join("·")) + ' ' + missing.length + '곳은 이번 주 내 채널을 인용하지 않았어요.' +
+        (q ? ' “' + esc(q.text) + '”을 겨냥한 다음 글이 빈틈입니다.' : '') + ' → 아래 ‘다음 글 설계’ 참고.';
+    } else {
+      text = (activeModels.length ? activeModels.length + '개 AI 모두 이번 주 내 채널을 인용했습니다. ' : '') +
+        (q ? '“' + esc(q.text) + '” 주제로 다음 글을 이어가 보세요.' : '인용 상위 제목 패턴을 참고해 다음 글을 이어가 보세요.');
+    }
+    return '<div class="hero-hint"><span class="hint-tag">다음 글 힌트</span><p>' + text + '</p></div>';
+  }
+
+  /* ── 인용 페이지 수집·제목 패턴 집계 (API 원시 title 문자열만 사용) ── */
+  function collectCitedPages(cit, filterDomains) {
+    var seen = new Map();
+    (cit.domains || []).forEach(function (d) {
+      if (filterDomains && !filterDomains.has(d.domain)) return;
+      (d.urls || []).forEach(function (u) {
+        if (!u || !u.url) return;
+        var t = String(u.title || "").trim();
+        if (!t) return;
+        var cur = seen.get(u.url);
+        if (!cur || (u.responses || 0) > cur.responses) {
+          seen.set(u.url, { url: u.url, title: t, domain: d.domain, type: d.type, responses: u.responses || 0 });
+        }
+      });
+    });
+    return Array.from(seen.values());
+  }
+
+  function patternCounts(pages) {
+    return TITLE_PATTERNS.map(function (p) {
+      var n = 0, r = 0;
+      pages.forEach(function (pg) { if (p.re.test(pg.title)) { n++; r += pg.responses; } });
+      return { id: p.id, label: p.label, n: n, r: r };
+    }).filter(function (x) { return x.n > 0; }).sort(function (a, b) { return b.n - a.n || b.r - a.r; });
+  }
+
+  function isBareDomainTitle(t, domain) {
+    var s = String(t || "").trim();
+    return !s || s === domain || /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(s);
+  }
+
+  function modelGap(cit, modelId) {
+    var doms = [];
+    (cit.domains || []).forEach(function (d) {
+      var b = (d.by_model || []).filter(function (x) { return x.model_id === modelId; })[0];
+      if (b && b.responses > 0) doms.push({ domain: d.domain, responses: b.responses });
+    });
+    doms.sort(function (a, b) { return b.responses - a.responses; });
+    var types = [];
+    (cit.types || []).forEach(function (t) {
+      var b = (t.by_model || []).filter(function (x) { return x.model_id === modelId; })[0];
+      if (b && b.responses > 0) types.push({ type: t.type, responses: b.responses, answers: b.answers || 0 });
+    });
+    types.sort(function (a, b) { return b.responses - a.responses; });
+    var domSet = new Set(doms.map(function (x) { return x.domain; }));
+    var pages = collectCitedPages(cit, domSet);
+    var topPage = pages.filter(function (e) { return e.title.length >= 8 && !isBareDomainTitle(e.title, e.domain); })
+      .sort(function (a, b) { return b.responses - a.responses; })[0] || pages[0] || null;
+    // ‘그 외’ 유형은 분류되지 않은 작은 사이트 묶음이라, 다른 유형이 있으면 그쪽을 대표 유형으로 보여 준다
+    var nonOther = types.filter(function (t) { return t.type !== "other"; });
+    return { topDomains: doms.slice(0, 2), domainCount: doms.length, topType: nonOther[0] || types[0] || null, topPage: topPage, pages: pages, patterns: patternCounts(pages) };
+  }
+
+  /* ── 다음 글 설계 카드 (빈틈 Gap 설계) ── */
+  function renderDesignCard(data, cit, prev, qs, qTotal, st) {
+    var active = st.active || [];
+    var missing = st.perModel.filter(function (x) {
+      return x.n === 0 && active.some(function (mo) { return mo.model_id === x.model_id; });
+    });
+    var allPages = collectCitedPages(cit);
+    var pats = patternCounts(allPages);
+    var q = pickQuestion(qs);
+    var qlist = ((qs && qs.questions) || []).filter(function (x) { return x && x.text && x.status !== "retired"; });
+
+    var out = '<section class="card design-card" aria-label="다음 글 설계">' +
+      '<h3>다음 글 설계 <span class="dc-sub">이번 주 인용에서 찾은 빈틈(Gap)</span></h3>';
+
+    // ① 내 채널이 비어 있는 AI
+    out += '<div class="dc-row"><div class="dc-label">① 내 채널이 비어 있는 AI</div>';
+    if (!missing.length) {
+      out += '<p class="dc-empty">이번 주 측정된 ' + active.length + '개 AI 모두 내 채널을 인용했습니다. 아래 인용 제목 패턴을 참고해 인용을 이어가 보세요.</p>';
+    } else {
+      out += '<div class="dc-ais">' + missing.map(function (x) {
+        var g = modelGap(cit, x.model_id);
+        var typeStr = g.topType
+          ? esc(TYPE_LABELS[g.topType.type] || g.topType.type) + ' <b>' + g.topType.responses + '/' + g.topType.answers + '</b>'
+          : '—';
+        var domStr = g.topDomains.length
+          ? g.topDomains.map(function (d) { return esc(d.domain) + ' <b>' + d.responses + '</b>'; }).join(' · ')
+          : '—';
+        var pats = g.patterns.slice(0, 3).map(function (p) { return esc(p.label) + ' <b>' + p.n + '</b>'; }).join(' · ');
+        return '<div class="dc-ai">' +
+          '<div class="dc-ai-head"><span class="dc-ai-name">' + esc(x.label) + '</span>' +
+          '<span class="dc-ai-meta">주로 읽은 유형("그 외" 제외) ' + typeStr + ' · 인용 상위 ' + domStr + '</span></div>' +
+          (g.topPage ? '<div class="dc-ai-pats">대표 인용 제목 “' + esc(cleanText(g.topPage.title)) + '” <span class="muted">(' + esc(g.topPage.domain) + ' · 인용 답변 ' + g.topPage.responses + '개)</span></div>' : '') +
+          (pats ? '<div class="dc-ai-pats">이 AI가 인용한 도메인 페이지 ' + g.pages.length + '개 제목 패턴: ' + pats + '</div>' : '') +
+          '</div>';
+      }).join("") + '</div>';
+    }
+    out += '</div>';
+
+    // ② 공략 질문
+    out += '<div class="dc-row"><div class="dc-label">② 공략 질문' +
+      (qTotal ? ' <span class="dc-count">질문 ' + qTotal + '개 중 내 채널 인용 ' + (st.matched.length ? st.qMax + '개' : '0개') + '</span>' : '') + '</div>';
+    if (qlist.length) {
+      out += '<div class="taglist">' + qlist.slice(0, 3).map(function (x, i) {
+        var label = INTENT_LABELS[x.intent] || null;
+        return '<span class="dc-qtag' + (i === 0 ? ' main' : '') + '">' + esc(x.text) + (label ? ' <em>' + esc(label) + '</em>' : '') + '</span>';
+      }).join("") + '</div>';
+      if (qlist.length > 3) out += '<p class="fine">외 ' + (qlist.length - 3) + '개 질문은 아래 “이 카테고리에서 AI가 받은 질문”에 있습니다.</p>';
+    } else {
+      out += '<p class="dc-empty">이 카테고리에는 아직 등록된 질문이 없습니다.</p>';
+    }
+    out += '</div>';
+
+    // ③ 인용 제목 패턴
+    out += '<div class="dc-row"><div class="dc-label">③ 이번 주 인용 페이지 제목 패턴 <span class="dc-count">제목 있는 인용 페이지 ' + allPages.length + '개 기준</span></div>';
+    if (pats.length) {
+      out += '<div class="taglist">' + pats.slice(0, 5).map(function (p) {
+        var pct = Math.round((p.n / allPages.length) * 100);
+        return '<span class="tag">' + esc(p.label) + ' <b>' + p.n + '</b> (' + pct + '%)</span>';
+      }).join("") + '</div>';
+      var examples = allPages.filter(function (e) { return e.title.length >= 10 && !isBareDomainTitle(e.title, e.domain); })
+        .sort(function (a, b) { return b.responses - a.responses; }).slice(0, 2);
+      if (examples.length) {
+        out += '<div class="dc-examples">' + examples.map(function (e) {
+          return '<span class="dc-ex">“' + esc(cleanText(e.title)) + '” <em>' + esc(e.domain) + ' · 인용 답변 ' + e.responses + '개</em></span>';
+        }).join("") + '</div>';
+      }
+    } else {
+      out += '<p class="dc-empty">제목이 포함된 인용 페이지가 없어 패턴을 집계하지 못했습니다.</p>';
+    }
+    out += '</div>';
+
+    // ④ 다음 글 제안
+    var topPat = pats[0] || null;
+    var plan;
+    if (missing.length && q) {
+      plan = '“' + esc(q.text) + '”에 답하는 ' + (topPat ? '<b>' + esc(topPat.label) + '</b>형 ' : '') + '제목의 글을 ' +
+        esc(channelDescriptor().label) + '에 쓰면, 이번 주 내 채널이 비어 있는 <b>' +
+        esc(missing.map(function (x) { return x.label; }).join('·')) + ' ' + missing.length + '곳</b>을 겨냥할 수 있습니다.';
+    } else if (q) {
+      plan = '이번 주 ' + active.length + '개 AI 모두 내 채널을 인용했습니다. ' + (topPat ? '<b>' + esc(topPat.label) + '</b>형 ' : '') +
+        '제목으로 “' + esc(q.text) + '”에 답하는 글을 이어가 보세요.';
+    } else {
+      plan = '이번 주 인용 상위 제목 패턴을 참고해 다음 글을 이어가 보세요.';
+    }
+    out += '<div class="dc-plan"><span class="dc-plan-tag">다음 글 제안</span><p>' + plan + '</p></div>';
+    out += '<p class="fine">제목 패턴은 상위 50개 인용 도메인에 표시된 인용 페이지 제목을 키워드로 단순 집계한 수입니다(한 제목이 여러 패턴에 해당할 수 있음). ‘주로 읽은 유형’은 이번 주 그 AI 답변 중 해당 유형 출처를 인용한 답변 수(분모 = 그 AI의 답변 수). 제안은 인용을 보장하지 않습니다. · 출처: GenRank.com</p></section>';
     return out;
   }
 
@@ -730,7 +1238,7 @@
     out += '<ol class="page-list">' + pages.map(function (p, i) {
       var isNew = !!prev && !prevUrls.has(p.url);
       return '<li><span class="rank">' + (i + 1) + '</span><div style="min-width:0">' +
-        '<a class="pt" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer"><span class="ttl">' + esc(p.title) + (isNew ? ' <span class="badge-new">신규</span>' : '') + '</span></a>' +
+        '<a class="pt" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer"><span class="ttl">' + esc(cleanText(p.title)) + (isNew ? ' <span class="badge-new">신규</span>' : '') + '</span></a>' +
         '<div class="pmeta">' + esc(p.domain) + ' · ' + esc(TYPE_LABELS[p.type] || p.type || "기타") + ' · <b>인용 답변 ' + p.responses + '개</b></div></div></li>';
     }).join("") + '</ol>' +
       '<p class="fine">도메인마다 가장 많이 인용된 페이지(최대 10개) 중 인용 답변 수 상위 5개 · ' + (prev ? '“신규”는 지난주(' + esc(prev.week_start || "") + ') 상위 목록에 없던 페이지' : '지난주 비교 데이터 없음') + ' · 출처: GenRank.com</p></section>';
@@ -807,7 +1315,7 @@
     if (newPages.length) {
       out += '<div class="newpages">' + newPages.slice(0, 3).map(function (p) {
         return '<a class="newpage" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer">' +
-          '<span class="npt">' + esc(p.title) + '</span>' +
+          '<span class="npt">' + esc(cleanText(p.title)) + '</span>' +
           '<span class="npd">' + esc(p.domain) + ' · 인용 답변 ' + p.responses + '개</span></a>';
       }).join("") + (newPages.length > 3 ? '<span class="tag">+' + (newPages.length - 3) + '개 더</span>' : '') + '</div>';
     } else {
@@ -841,6 +1349,236 @@
     return out;
   }
 
+  /* ───────── 화면 전환: 진단 ↔ ★ 내 채널 리포트 ───────── */
+  function applyView() {
+    var isReport = state.view === "report";
+    $("diagPane").classList.toggle("hidden", isReport);
+    $("reportView").classList.toggle("hidden", !isReport);
+    var tabs = document.querySelectorAll("#viewTabs [data-view]");
+    for (var i = 0; i < tabs.length; i++) {
+      tabs[i].classList.toggle("active", tabs[i].getAttribute("data-view") === state.view);
+    }
+  }
+
+  function updateReportCount() {
+    var el = $("reportCount");
+    if (!el) return;
+    var fresh = staleSavedCount();
+    el.textContent = String(state.saved.length);
+    el.classList.toggle("new", fresh > 0);
+  }
+
+  function setView(v) {
+    if (v === state.view) { if (v === "report") renderReport(); return; }
+    state.view = v;
+    applyView();
+    if (v === "report") openReport();
+    window.scrollTo(0, 0);
+  }
+
+  function openReport() {
+    loadReportData();
+  }
+
+  function loadReportData() {
+    var saved = state.saved.slice();
+    var token = ++state.reportToken;
+    var before = {};
+    saved.forEach(function (s) {
+      before[s.key] = { week: s.week || null, channel: s.channel || null, domain: s.domain || null, matched: !!s.matched, aiCount: typeof s.aiCount === "number" ? s.aiCount : null, respTotal: typeof s.respTotal === "number" ? s.respTotal : 0 };
+    });
+    state.report = { loading: saved.length > 0, items: [], before: before };
+    if (!saved.length) { renderReport(); return; }
+    renderReport();
+
+    // 1) 대표 카테고리는 로컬 스냅샷으로 먼저 채운다
+    Promise.all(saved.map(function (s) {
+      return getLocalSnapshot(s.key).then(function (b) { return { key: s.key, name: s.name, bundle: b, final: false }; });
+    })).then(function (items) {
+      if (token !== state.reportToken) return;
+      if (items.some(function (it) { return it.bundle; })) {
+        state.report.items = items;
+        renderReport();
+      }
+    });
+
+    // 2) 모든 저장 카테고리를 API로 최신화
+    Promise.all(saved.map(function (s) {
+      return fetchApiCategory(s.key).then(function (r) {
+        var b = (r.res && r.res.ok && r.body && r.body.ok) ? r.body : null;
+        return { key: s.key, name: s.name, bundle: b, final: true };
+      });
+    })).then(function (finalItems) {
+      if (token !== state.reportToken) return;
+      var merged = finalItems.map(function (it, i) {
+        if (it.bundle) return it;
+        var prevIt = state.report.items[i];
+        return (prevIt && prevIt.bundle) ? prevIt : it;
+      });
+      state.report.items = merged;
+      state.report.loading = false;
+      renderReport();
+      commitReportBaselines();
+      renderReport();
+    });
+  }
+
+  function commitReportBaselines() {
+    var items = state.report.items || [];
+    var changed = false;
+    items.forEach(function (it) {
+      if (!it.bundle) return;
+      var w = it.bundle.week_start || (it.bundle.citations || {}).week_start;
+      var s = savedEntry(it.key);
+      if (!s || !w) return;
+      var st = channelStatus(it.bundle.citations || {});
+      var base = baselineOf(st);
+      if (s.week !== w || s.aiCount !== base.aiCount || s.respTotal !== base.respTotal || s.channel !== base.channel || s.domain !== base.domain) {
+        s.week = w; s.channel = base.channel; s.domain = base.domain; s.matched = base.matched; s.aiCount = base.aiCount; s.respTotal = base.respTotal;
+        changed = true;
+      }
+    });
+    if (changed) {
+      persistSaved();
+      renderSaved();
+      renderLoopline();
+      updateReportCount();
+    }
+  }
+
+  function buildReportRow(it, before) {
+    var data = it.bundle;
+    var cit = data.citations || {};
+    var week = data.week_start || cit.week_start || null;
+    var st = channelStatus(cit);
+    var prev = data.prev_citations;
+    var d = diffCounts(cit, prev);
+    var newAis = [], dropAis = [];
+    if (prev) {
+      var prevSt = channelStatus(prev);
+      st.perModel.forEach(function (x, i) {
+        var pn = prevSt.perModel[i] ? prevSt.perModel[i].n : 0;
+        var activeNow = modelAnswers(cit, x.model_id) > 0;
+        if (activeNow && x.n > 0 && pn === 0) newAis.push(x.label);
+        if (activeNow && x.n === 0 && pn > 0) dropAis.push(x.label);
+      });
+    }
+    var curCh = state.channel;
+    var curDom = state.channel === "custom" ? state.customDomain : channelMeta(state.channel).desc;
+    var sameChannel = !!before && before.channel === curCh && (curCh !== "custom" || before.domain === curDom);
+    return {
+      key: it.key, name: it.name || (state.catByKey.get(it.key) || {}).name || it.key,
+      week: week, hasData: !!week && (cit.domains || []).length > 0,
+      aiCount: st.aiCount, activeCount: st.active.length, respTotal: st.respTotal, matched: st.matched.length > 0,
+      newDomains: d ? d.newN : null, goneDomains: d ? d.goneN : null,
+      hasPrev: !!prev, newAis: newAis, dropAis: dropAis,
+      before: (sameChannel && before && typeof before.aiCount === "number" && before.week) ? before : null,
+      activeModels: st.active.length
+    };
+  }
+
+  function reportRowHtml(it) {
+    if (!it.bundle) {
+      var nm = it.name || (state.catByKey.get(it.key) || {}).name || it.key;
+      return '<div class="report-card error"><b>' + esc(nm) + '</b><p class="fine">데이터를 불러오지 못했습니다. 잠시 후 리포트를 다시 열어 주세요.</p></div>';
+    }
+    var before = state.report.before ? state.report.before[it.key] : null;
+    var row = buildReportRow(it, before);
+    var isNewWeek = !!(row.before && row.before.week && row.week && row.before.week < row.week);
+    var out = '<button type="button" class="report-card" data-cat="' + esc(it.key) + '">' +
+      '<div class="rc-top"><b>' + esc(row.name) + '</b>' + (isNewWeek ? '<span class="badge-new">새 측정 주</span>' : '') + '</div>';
+
+    if (!row.hasData) {
+      out += '<p class="rc-line muted">이번 주(' + esc(row.week || "—") + ') 인용 데이터가 없습니다.</p>';
+    } else if (!row.matched) {
+      out += '<p class="rc-line">내 채널 <b>인용 없음</b> — 이번 주 상위 50개 인용 도메인에 없습니다.</p>';
+    } else {
+      out += '<p class="rc-line">이번 주 <b>인용 AI ' + row.aiCount + '/' + row.activeCount + '</b> · <b>인용 답변 ' + row.respTotal + '개</b></p>';
+    }
+
+    if (row.before && row.before.week && row.week) {
+      var dAi = row.aiCount - row.before.aiCount, dRes = row.respTotal - row.before.respTotal;
+      out += '<p class="rc-line rc-delta">지난 확인(' + esc(row.before.week) + ') 대비: AI ' + row.before.aiCount + '→' + row.aiCount + ' · 답변 ' + row.before.respTotal + '→' + row.respTotal;
+      if (dAi || dRes) {
+        out += ' <span class="' + ((dAi + dRes) >= 0 ? "rv-up" : "rv-down") + '">' +
+          (dAi ? ((dAi > 0 ? "▲ AI +" : "▼ AI ") + Math.abs(dAi) + "곳") : "") +
+          (dAi && dRes ? " · " : "") +
+          (dRes ? ((dRes > 0 ? "▲ +" : "▼ ") + dRes + "개") : "") + '</span>';
+      } else {
+        out += ' <span class="rv-same">변동 없음</span>';
+      }
+      out += '</p>';
+    }
+
+    if (row.hasPrev) {
+      var bits = [];
+      if (row.newAis.length) bits.push('새로 인용된 AI <b>' + esc(row.newAis.join('·')) + '</b>');
+      if (row.dropAis.length) bits.push('빠진 AI <b>' + esc(row.dropAis.join('·')) + '</b>');
+      if (!bits.length) bits.push('AI 변동 없음');
+      out += '<p class="rc-line">지난주 대비: ' + bits.join(' · ') +
+        (row.newDomains !== null ? ' · 도메인 진입 <b>' + row.newDomains + '</b> / 이탈 <b>' + row.goneDomains + '</b>' : '') + '</p>';
+    }
+    out += '<p class="rc-more">진단 열기 →</p></button>';
+    return out;
+  }
+
+  function renderReport() {
+    var box = $("reportView");
+    var saved = state.saved;
+    var ch = channelDescriptor();
+    var lw = latestWeek();
+    var html = '<div class="report-head">' +
+      '<h2>내 채널 리포트</h2>' +
+      '<div class="meta-line"><strong>출처: GenRank.com</strong> · 측정 주 <strong>' + esc(lw ? fmtWeek(lw) : "—") + '</strong> · 내 채널 <strong>' + esc(ch.label) + '</strong> (' + esc(ch.dom) + ')' +
+      ' <button type="button" class="linkbtn" data-view-jump="diagnose">채널 바꾸기</button></div>' +
+      '<p class="report-sub">★ 저장한 카테고리 ' + saved.length + '곳을 매주 월요일 새 측정 주마다 다시 확인하는 화면입니다. 지난 확인보다 내 채널 인용이 늘거나 빠진 곳을 한눈에 봅니다.</p>' +
+      '</div>';
+
+    if (!saved.length) {
+      html += '<div class="card empty-card"><div class="big">★</div><h3>아직 저장한 카테고리가 없습니다</h3>' +
+        '<p>진단 화면에서 카테고리의 ☆ 저장을 누르면 여기에 모입니다. 다음 주 월요일 새 측정 주가 나오면 내 채널 인용 변동을 이 화면에서 다시 확인하세요.</p>' +
+        '<button type="button" class="btn" data-view-jump="diagnose">진단 화면으로 가기</button></div>';
+      box.innerHTML = html;
+      return;
+    }
+
+    var items = state.report.items || [];
+    var rows = items.filter(function (it) { return it.bundle; }).map(function (it) {
+      return buildReportRow(it, state.report.before ? state.report.before[it.key] : null);
+    });
+    var citedCats = rows.filter(function (r) { return r.matched; }).length;
+    var changedCats = rows.filter(function (r) { return r.before && (r.before.aiCount !== r.aiCount || r.before.respTotal !== r.respTotal); }).length;
+    var newAi = sum(rows.map(function (r) { return r.newAis.length; }));
+    var dropAi = sum(rows.map(function (r) { return r.dropAis.length; }));
+
+    if (state.report.loading && !rows.length) {
+      html += '<div class="card"><div class="skeleton sk-line" style="width:50%;height:18px"></div><div class="skeleton sk-card"></div><div class="skeleton sk-card"></div></div>';
+      box.innerHTML = html;
+      return;
+    }
+
+    html += '<div class="stat-row">' +
+      '<div class="stat"><b>' + citedCats + ' / ' + saved.length + '</b><span>내 채널 인용 카테고리</span></div>' +
+      '<div class="stat"><b>' + changedCats + '곳</b><span>지난 확인 대비 변동</span></div>' +
+      '<div class="stat"><b>+' + newAi + ' / ▼' + dropAi + '</b><span>지난주 대비 새 인용 · 빠진 AI</span></div>' +
+      '</div>';
+
+    html += '<section class="report-list" aria-label="저장한 카테고리 주간 변동">' + saved.map(function (s) {
+      var it = null;
+      for (var i = 0; i < items.length; i++) if (items[i].key === s.key) { it = items[i]; break; }
+      return reportRowHtml(it || { key: s.key, name: s.name, bundle: null });
+    }).join("") + '</section>';
+
+    html += '<div class="notes">' +
+      '<p><b>출처: GenRank.com</b> · 한국어 주간 지수 · ' + esc(lw ? fmtWeek(lw) + " 측정 주" : "측정 전") + '</p>' +
+      '<p><b>지난 확인 대비</b> — 저장하거나 마지막으로 확인한 측정 주의 내 채널 인용 수와 이번 주 수치를 비교한 값입니다. 리포트를 열면 이번 주를 확인한 것으로 기록합니다.</p>' +
+      '<p><b>지난주 대비</b> — GenRank API의 직전 주 citations와 비교한 새로 인용/빠진 AI와 도메인 진입·이탈 수입니다.</p>' +
+      '<p><b>하위 카테고리 포함 · 상위 50개 인용 도메인 목록 기준 · 인용 보장 아님</b></p>' +
+      '</div>';
+
+    box.innerHTML = html;
+  }
+
   /* ───────── 이벤트 ───────── */
   function bindEvents() {
     var search = $("catSearch");
@@ -853,16 +1591,27 @@
     });
     document.addEventListener("click", function (ev) {
       var t = ev.target;
+      if (!t.closest) return;
       // 검색 결과 밖 클릭 시 닫기
-      if (!t.closest || !t.closest(".picker")) {
+      if (!t.closest(".picker")) {
         $("searchResults").classList.add("hidden");
       }
-      var catBtn = t.closest && t.closest("[data-cat]");
+      var tab = t.closest("[data-view]");
+      if (tab) {
+        setView(tab.getAttribute("data-view"));
+        return;
+      }
+      var jump = t.closest("[data-view-jump]");
+      if (jump) {
+        setView(jump.getAttribute("data-view-jump"));
+        return;
+      }
+      var catBtn = t.closest("[data-cat]");
       if (catBtn) {
         selectCategory(catBtn.getAttribute("data-cat"));
         return;
       }
-      var chBtn = t.closest && t.closest("[data-channel]");
+      var chBtn = t.closest("[data-channel]");
       if (chBtn) {
         state.channel = chBtn.getAttribute("data-channel");
         persistChannel();
@@ -872,23 +1621,26 @@
           if (inp) inp.focus();
         }
         if (state.currentKey) rerenderCurrent();
+        if (state.view === "report") { loadReportData(); }
         return;
       }
-      var unsave = t.closest && t.closest("[data-unsave]");
+      var unsave = t.closest("[data-unsave]");
       if (unsave) {
         var k = unsave.getAttribute("data-unsave");
         state.saved = state.saved.filter(function (s) { return s.key !== k; });
         persistSaved();
         renderSaved();
+        renderLoopline();
+        updateReportCount();
         if (state.currentKey) rerenderCurrent();
         return;
       }
-      var retry = t.closest && t.closest("[data-retry]");
+      var retry = t.closest("[data-retry]");
       if (retry) {
         loadCategory(retry.getAttribute("data-retry"));
         return;
       }
-      var action = t.closest && t.closest("[data-action]");
+      var action = t.closest("[data-action]");
       if (action) {
         var act = action.getAttribute("data-action");
         if (act === "save") toggleSave();
@@ -896,6 +1648,11 @@
           state.qExpanded = !state.qExpanded;
           rerenderCurrent();
         }
+        return;
+      }
+      if (t.closest("#openReportBtn")) {
+        setView("report");
+        return;
       }
     });
     $("customApply").addEventListener("click", applyCustomDomain);
@@ -920,17 +1677,29 @@
     if (idx >= 0) {
       state.saved.splice(idx, 1);
     } else {
-      state.saved.unshift({ key: cat.key, name: cat.name, week: (state.data && state.data.week_start) || null });
+      var entry = { key: cat.key, name: cat.name, week: (state.data && state.data.week_start) || null };
+      if (state.data && state.data.citations) {
+        var st = channelStatus(state.data.citations);
+        var base = baselineOf(st);
+        entry.channel = base.channel;
+        entry.domain = base.domain;
+        entry.matched = base.matched;
+        entry.aiCount = base.aiCount;
+        entry.respTotal = base.respTotal;
+      }
+      state.saved.unshift(entry);
     }
     persistSaved();
     renderSaved();
-    // 저장 버튼만 갱신
+    renderLoopline();
+    updateReportCount();
     var btn = $("saveBtn");
     if (btn) {
       var saved = idx < 0;
       btn.classList.toggle("saved", saved);
       btn.textContent = saved ? "★ 저장됨" : "☆ 저장";
     }
+    if (state.view === "report") loadReportData();
   }
 
   if (document.readyState === "loading") {

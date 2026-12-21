@@ -10,6 +10,7 @@
   public/data/models.json            6개 AI 모델 표시 정보
   public/data/meta.json              최근 측정 주 완료 상태(/runs)
   public/data/snapshots/{key}.json   대표 카테고리 6개의 citations·지난주 citations·questions
+  public/data/bootstrap.js            첫 페인트 즉시 렌더용 기본 카테고리 스냅샷+모델+측정 주 (build_bootstrap.py)
 """
 import json
 import os
@@ -203,6 +204,13 @@ def main():
             "prev_citations": prev,
             "questions": qs,
         })
+
+    # 5) 첫 페인트 즉시 렌더용 부트 파일 갱신 (public/data/bootstrap.js)
+    try:
+        from build_bootstrap import build as build_bootstrap
+        build_bootstrap()
+    except Exception as e:  # 부트 생성 실패가 스냅샷 커밋을 막지 않게
+        print("bootstrap 생성 실패:", e, file=sys.stderr)
 
     print("done. quota left:", QUOTA_LEFT)
 

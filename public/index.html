@@ -4,10 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0a3f3a">
-  <meta name="description" content="내 블로그·유튜브·인스타 채널이 6개 AI(GenRank.com 한국어 지수)에게 어디서 인용되고 있는지 카테고리별로 확인하는 주간 진단 도구. 출처: GenRank.com">
+  <meta name="description" content="내 블로그·유튜브·인스타 채널이 6개 AI(GenRank.com 한국어 지수)에게 어디서 인용되고 있는지 카테고리별로 확인하고, 다음 글 주제·제목 패턴을 설계하는 주간 진단 도구. 출처: GenRank.com">
   <title>AI가 읽는 곳 — 내 채널이 6개 AI에게 인용되는 지점</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230a3f3a'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23fff' stroke-width='5'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="styles.css">
+  <!-- 첫 페인트 즉시 렌더용 부트 데이터(기본 카테고리 스냅샷·모델·측정 주) — 네트워크 대기 없이 동기 실행 -->
+  <script src="data/bootstrap.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
@@ -18,51 +20,66 @@
       <div class="mark" aria-hidden="true">◎</div>
       <div>
         <h1>AI가 읽는 곳</h1>
-        <p>내 채널이 6개 AI에게 어디서 인용되는지</p>
+        <p>내 채널이 6개 AI에게 어디서 인용되는지 · 다음 글 설계</p>
       </div>
     </div>
     <div class="weekline" id="weekline">
       <span class="dot" aria-hidden="true"></span>
-      <span>출처: GenRank.com · 최신 측정 주 불러오는 중…</span>
+      <span>출처: GenRank.com · 한국어 주간 지수</span>
     </div>
+    <div class="loopline" id="loopline"></div>
   </header>
 
-  <main>
-    <!-- 카테고리 검색 -->
-    <section class="picker" aria-label="카테고리 선택">
-      <div class="searchbox">
-        <span class="icon" aria-hidden="true">⌕</span>
-        <label class="sr-only" for="catSearch">카테고리 검색</label>
-        <input id="catSearch" type="search" placeholder="카테고리 검색 (예: 데이팅, 렌탈, 카페)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
-        <button class="clear hidden" id="clearSearch" type="button" aria-label="검색어 지우기">×</button>
-      </div>
-      <ul class="search-results hidden" id="searchResults" role="listbox" aria-label="검색 결과"></ul>
+  <nav class="viewtabs" id="viewTabs" aria-label="화면 전환">
+    <button type="button" class="vtab active" data-view="diagnose">진단</button>
+    <button type="button" class="vtab" data-view="report">★ 내 채널 리포트 <span class="vcount" id="reportCount">0</span></button>
+  </nav>
 
-      <div class="section-label">대표 카테고리 <span class="line"></span></div>
-      <div class="chips" id="repChips"></div>
+  <div id="diagPane">
+    <main>
+      <!-- 카테고리 검색 -->
+      <section class="picker" aria-label="카테고리 선택">
+        <div class="searchbox">
+          <span class="icon" aria-hidden="true">⌕</span>
+          <label class="sr-only" for="catSearch">카테고리 검색</label>
+          <input id="catSearch" type="search" placeholder="카테고리 검색 (예: 데이팅, 렌탈, 카페)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+          <button class="clear hidden" id="clearSearch" type="button" aria-label="검색어 지우기">×</button>
+        </div>
+        <ul class="search-results hidden" id="searchResults" role="listbox" aria-label="검색 결과"></ul>
 
-      <div class="saved-wrap hidden" id="savedWrap">
-        <div class="section-label">저장한 카테고리 <span class="line"></span></div>
-        <div class="chips" id="savedChips"></div>
-      </div>
-    </section>
+        <div class="section-label">대표 카테고리 <span class="line"></span></div>
+        <div class="chips" id="repChips"></div>
 
-    <!-- 내 채널 -->
-    <section class="channel-box" aria-label="내 채널 선택">
-      <div class="section-label">내 채널 <span class="line"></span></div>
-      <div class="chips" id="channelChips"></div>
-      <div class="custom-row hidden" id="customRow">
-        <label class="sr-only" for="customDomain">내 홈페이지 도메인</label>
-        <input id="customDomain" type="url" inputmode="url" placeholder="내 도메인 (예: myblog.com)" autocomplete="off" autocapitalize="off" spellcheck="false">
-        <button class="btn" id="customApply" type="button">적용</button>
-      </div>
-      <p class="custom-err hidden" id="customErr">도메인 형식이 올바르지 않습니다. 예: myblog.com</p>
-    </section>
+        <div class="saved-wrap hidden" id="savedWrap">
+          <div class="section-label">★ 저장한 카테고리 <span class="line"></span></div>
+          <div class="chips" id="savedChips"></div>
+          <div class="saved-foot">
+            <span class="saved-hint" id="savedHint"></span>
+            <button class="btn small" id="openReportBtn" type="button">내 채널 리포트 →</button>
+          </div>
+        </div>
+      </section>
 
-    <!-- 상태 / 결과 -->
-    <section class="state" id="stateBox" aria-live="polite"></section>
-    <section id="result" class="hidden" aria-live="polite"></section>
-  </main>
+      <!-- 내 채널 -->
+      <section class="channel-box" aria-label="내 채널 선택">
+        <div class="section-label">내 채널 <span class="line"></span></div>
+        <div class="chips" id="channelChips"></div>
+        <div class="custom-row hidden" id="customRow">
+          <label class="sr-only" for="customDomain">내 홈페이지 도메인</label>
+          <input id="customDomain" type="url" inputmode="url" placeholder="내 도메인 (예: myblog.com)" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <button class="btn" id="customApply" type="button">적용</button>
+        </div>
+        <p class="custom-err hidden" id="customErr">도메인 형식이 올바르지 않습니다. 예: myblog.com</p>
+      </section>
+
+      <!-- 상태 / 결과 -->
+      <section class="state" id="stateBox" aria-live="polite"></section>
+      <section id="result" class="hidden" aria-live="polite"></section>
+    </main>
+  </div>
+
+  <!-- ★ 저장한 카테고리 주간 리포트 -->
+  <section id="reportView" class="hidden" aria-live="polite"></section>
 
   <footer class="footer-brand">
     데이터 출처: GenRank.com · 한국어 주간 지수 (6개 AI 답변의 출처 인용 데이터)
