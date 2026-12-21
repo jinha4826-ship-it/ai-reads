@@ -2,8 +2,8 @@
 """scripts/index.template.html 의 슬롯(<!--slot:...-->)에 기본 상태의 렌더 결과를 미리 채워
 public/index.html 을 만든다.
 
-- JavaScript를 실행하지 않는 크롤러·링크 미리보기에서도 첫 화면(이번 주 글쓰기 플랜·내 채널 카드·
-  수치·다음 글 설계)이 그대로 보이게 하는 정적 프리렌더이다. 브라우저에서는 app.js가 같은 내용으로
+- JavaScript를 실행하지 않는 크롤러·링크 미리보기에서도 첫 화면(이번 주 인용 제목·제목 3안·문법·
+  질문별 인용 제목·전체 목록)이 그대로 보이게 하는 정적 프리렌더이다. 브라우저에서는 app.js가 같은 내용으로
   다시 그린다.
 - Playwright(Chromium)로 public/ 을 열고 /api/** 요청은 응답 없이 붙잡아 둔 채(부트 스냅샷 상태)
   각 슬롯의 DOM을 추출한다.
@@ -23,7 +23,7 @@ PUBLIC = os.path.join(ROOT, "public")
 TEMPLATE = os.path.join(ROOT, "scripts", "index.template.html")
 OUT = os.path.join(PUBLIC, "index.html")
 
-SLOTS = ["weekline", "loopline", "repChips", "savedChips", "channelChips", "result"]
+SLOTS = ["weekline", "repChips", "result"]
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
@@ -50,8 +50,8 @@ def main():
             page.on("pageerror", lambda e: errs.append(str(e)[:200]))
             page.route("**/api/**", lambda route: None)  # 응답 없이 붙잡아 둔다 → 부트 스냅샷 상태 그대로 렌더
             page.goto(url, wait_until="commit", timeout=30000)
-            page.wait_for_selector(".plan-card", timeout=8000)
             page.wait_for_selector(".hero", timeout=8000)
+            page.wait_for_selector(".idea-title", timeout=8000)
             page.wait_for_timeout(400)
             slots = page.evaluate(
                 """(ids) => { const o = {}; ids.forEach(id => { const el = document.getElementById(id); o[id] = el ? el.innerHTML : ''; }); return o; }""",

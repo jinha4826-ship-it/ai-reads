@@ -44,8 +44,12 @@ def build():
     cats = _load(os.path.join(DATA, "categories.json")) or {}
 
     reps = [c for c in (cats.get("categories") or []) if c.get("key") in REPRESENTATIVE]
+    # 검색용 카테고리 목록(622개) — key·이름·질문 수만 담아 부트에 함께 넣는다
+    allcats = [{"key": c.get("key"), "name": c.get("name"), "name_en": c.get("name_en"), "questions": c.get("questions") or 0}
+               for c in (cats.get("categories") or [])]
 
     boot = {
+        "cats": allcats,
         "source": "GenRank.com",
         "built_from": {
             "meta": (meta or {}).get("generated_at"),

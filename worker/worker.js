@@ -1,5 +1,5 @@
 /**
- * 「AI가 읽는 곳」 API 프록시 (Cloudflare Pages Function / Worker)
+ * 「AI가 인용한 제목」 API 프록시 (Cloudflare Pages Function / Worker)
  *
  * GenRank.com API v2는 브라우저에서 직접 부를 수 없다(CORS 없음 + 키 비공개).
  * 이 Worker가 같은 *.pages.dev 도메인의 /api/* 경로로 API를 대신 호출하고
@@ -462,7 +462,7 @@ async function handleCategory(key, request, env, ctx, url) {
   let questionResults = [];
   let qresSlugs = "";
   const qList = questions.questions || [];
-  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 3).map((q) => q.slug);
+  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 6).map((q) => q.slug);
   if (qSlugs.length) {
     qresSlugs = qSlugs.join(",");
     if (entry && entry.qres_slugs === qresSlugs && Array.isArray(entry.question_results) && entry.question_results.length) {

@@ -205,6 +205,13 @@ def main():
             "questions": qs,
         })
 
+    # 4-2) 질문별 인용 결과(/questions/{slug}/results?language=ko)를 스냅샷에 채운다
+    try:
+        import add_qresults
+        add_qresults.main()
+    except Exception as e:
+        print("question_results 실패:", e, file=sys.stderr)
+
     # 5) 첫 페인트 즉시 렌더용 부트 파일 갱신 (public/data/bootstrap.js)
     try:
         from build_bootstrap import build as build_bootstrap

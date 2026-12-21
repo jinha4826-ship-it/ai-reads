@@ -1,0 +1,361 @@
+#!/usr/bin/env python3
+"""정적 페이지 생성 — 카테고리별 주소(/c/{key}/), 질문별 주소(/q/{slug}/), 공유 그림(og:image), sitemap.
+
+- 대표 카테고리 6개: prerender된 앱 화면을 그 카테고리 상태로 Playwright에서 뽑아
+  카테고리마다 제목·설명·canonical·og:image를 바꿔 /c/{key}/index.html 로 저장한다.
+- 나머지 카테고리(622개 중 대표 6개 제외): 카테고리마다 고유한 제목·설명을 가진 정적 안내 페이지.
+- 질문 39개(대표 카테고리의 측정 질문): 질문별 인용 제목 목록을 담은 정적 페이지 /q/{slug}/index.html.
+- public/og.png, public/og/c-{key}.png, public/og/q-{slug}.png (1200×630) 생성.
+- public/sitemap.xml, public/robots.txt.
+
+실행: LD_LIBRARY_PATH=<chromium libs> python3 scripts/build_pages.py
+"""
+import functools
+import html as H
+import http.server
+import json
+import os
+import re
+import socketserver
+import threading
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PUBLIC = os.path.join(ROOT, "public")
+DATA = os.path.join(PUBLIC, "data")
+SNAP = os.path.join(DATA, "snapshots")
+BASE = "https://ai-reads.pages.dev"
+GRQ = "https://www.genrank.com/ko-kr"
+
+REPS = ["software-social-dating", "services-rental", "places-cafes", "activities-learning", "products-baby-care", "services-restaurant-brands"]
+
+SERIF = "/usr/share/fonts/pickle-hwp/NotoSerifCJKkr-Regular.ttf"
+SANS_B = "/workspace/.local/share/fonts/NanumGothic-Bold.ttf"
+SANS_R = "/workspace/.local/share/fonts/NanumGothic-Regular.ttf"
+
+PAPER = (246, 241, 230)
+INK = (23, 21, 15)
+MUTED = (107, 99, 85)
+RED = (200, 65, 43)
+RULE = (216, 207, 188)
+
+
+def esc(s):
+    return H.escape(str(s if s is not None else ""), quote=True)
+
+
+def decode_ent(s):
+    return (H.unescape(s or "")).strip()
+
+
+def load_json(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def patch_head(html, title, desc, url, image):
+    html = re.sub(r"<title>.*?</title>", lambda m: "<title>%s</title>" % esc(title), html, count=1, flags=re.S)
+    html = re.sub(r'(<meta name="description" content=")[^"]*(")', lambda m: m.group(1) + esc(desc) + m.group(2), html, count=1)
+    html = re.sub(r'(<link rel="canonical" href=")[^"]*(")', lambda m: m.group(1) + esc(url) + m.group(2), html, count=1)
+    for prop, val in [("og:title", title), ("og:description", desc), ("og:url", url), ("og:image", image)]:
+        html = re.sub(r'(<meta property="%s" content=")[^"]*(")' % prop, lambda m: m.group(1) + esc(val) + m.group(2), html, count=1)
+    return html
+
+
+# ───────────────────────── og:image ─────────────────────────
+def wrap_text(draw, text, font, max_w, max_lines=3):
+    """낱말(공백) 단위로 줄바꿈하고, 낱말 하나가 너무 길 때만 글자 단위로 쪼갠다."""
+    words = str(text).split(" ")
+    lines, cur = [], ""
+    for w in words:
+        t = (cur + " " + w).strip()
+        if draw.textlength(t, font=font) <= max_w or not cur:
+            if draw.textlength(t, font=font) > max_w and not cur:
+                # 낱말 하나가 줄보다 길면 글자 단위로
+                for ch in w:
+                    if draw.textlength(cur + ch, font=font) <= max_w or not cur:
+                        cur += ch
+                    else:
+                        lines.append(cur); cur = ch
+            else:
+                cur = t
+        else:
+            lines.append(cur); cur = w
+        if len(lines) >= max_lines:
+            break
+    if cur and len(lines) < max_lines:
+        lines.append(cur)
+    if lines and "".join(lines).replace(" ", "") != str(text).replace(" ", ""):
+        last = lines[-1]
+        while last and draw.textlength(last + "…", font=font) > max_w:
+            last = last[:-1]
+        lines[-1] = last + "…"
+    return lines
+
+
+def make_og(path, kicker, title, sub, foot):
+    W, H_ = 1200, 630
+    img = Image.new("RGB", (W, H_), PAPER)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, W, 14], fill=INK)
+    f_k = ImageFont.truetype(SANS_B, 24)
+    f_t = ImageFont.truetype(SERIF, 86)
+    f_s = ImageFont.truetype(SERIF, 44)
+    f_f = ImageFont.truetype(SANS_R, 24)
+    d.text((64, 54), kicker, font=f_k, fill=RED)
+    # 제목: 길면 폰트를 줄여 2줄 안에
+    size = 86
+    while True:
+        ft = ImageFont.truetype(SERIF, size)
+        lines = wrap_text(d, title, ft, W - 128, 2)
+        if (len(lines) == 1 or size <= 54) and max(d.textlength(l, font=ft) for l in lines) <= W - 128:
+            break
+        size -= 6
+    y = 120
+    for l in lines:
+        d.text((64, y), l, font=ft, fill=INK)
+        y += int(size * 1.22)
+    y += 10
+    d.rectangle([64, y, 64 + 110, y + 7], fill=RED)
+    y += 30
+    for l in wrap_text(d, sub, f_s, W - 128, 2):
+        d.text((64, y), l, font=f_s, fill=(44, 40, 32))
+        y += 56
+    d.line([64, H_ - 92, W - 64, H_ - 92], fill=RULE, width=2)
+    d.text((64, H_ - 74), foot, font=f_f, fill=MUTED)
+    d.text((W - 64 - d.textlength("ai-reads.pages.dev", font=f_f), H_ - 74), "ai-reads.pages.dev", font=f_f, fill=INK)
+    img.save(path, "PNG", optimize=True)
+
+
+# ───────────────────────── 대표 카테고리: 앱 화면 스냅샷 ─────────────────────────
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def render_rep_pages():
+    from playwright.sync_api import sync_playwright
+    handler = functools.partial(Quiet, directory=PUBLIC)
+    socketserver.TCPServer.allow_reuse_address = True
+    httpd = socketserver.TCPServer(("127.0.0.1", 0), handler)
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    out = {}
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            for key in REPS:
+                ctx = b.new_context(viewport={"width": 375, "height": 812}, device_scale_factor=2, is_mobile=True, has_touch=True, locale="ko-KR")
+                pg = ctx.new_page()
+                pg.route("**/api/**", lambda route: None)  # API 없이 정적 스냅샷 상태로
+                pg.goto("http://127.0.0.1:%d/?cat=%s" % (port, key), wait_until="commit", timeout=30000)
+                pg.wait_for_selector(".hero[data-cat='%s']" % key, timeout=15000)
+                pg.wait_for_selector(".idea-title", timeout=8000)
+                pg.wait_for_timeout(500)
+                out[key] = pg.evaluate("() => '<!doctype html>\\n' + document.documentElement.outerHTML")
+                ctx.close()
+            b.close()
+    finally:
+        httpd.shutdown()
+    return out
+
+
+def main():
+    cats = (load_json(os.path.join(DATA, "categories.json"), {}) or {}).get("categories", [])
+    meta = load_json(os.path.join(DATA, "meta.json"), {}) or {}
+    week = (meta.get("latest") or {}).get("week_start") or ""
+    snaps = {}
+    for key in REPS:
+        snaps[key] = load_json(os.path.join(SNAP, key + ".json"))
+    os.makedirs(os.path.join(PUBLIC, "og"), exist_ok=True)
+
+    # 1) og:image 기본 + 대표 카테고리 + 질문
+    make_og(os.path.join(PUBLIC, "og.png"), "GENRANK.COM 주간 인용 제목지",
+            "AI가 인용한 제목",
+            "이번 주 6개 AI가 실제로 인용한 글 제목에서 제목 문법을 뽑아, 내 글 제목을 짓습니다.",
+            "데이터 출처: GenRank.com · 측정 주 %s" % week)
+
+    def titled_urls(snap):
+        out = []
+        for dm in (snap.get("citations", {}).get("domains") or []):
+            for u in (dm.get("urls") or []):
+                t = decode_ent(u.get("title"))
+                if t:
+                    out.append({"title": t, "url": u.get("url") or "", "domain": dm.get("domain") or "", "responses": u.get("responses") or 0})
+        out.sort(key=lambda x: -x["responses"])
+        return out
+
+    for key in REPS:
+        snap = snaps[key]
+        ts = titled_urls(snap)
+        num = sum(1 for t in ts if re.search(r"\d", t["title"]))
+        pct = round(num / len(ts) * 100) if ts else 0
+        make_og(os.path.join(PUBLIC, "og", "c-%s.png" % key), "이번 주 인용 제목 · %s 측정" % snap.get("week_start", ""),
+                snap.get("name", key),
+                "제목 있는 인용 페이지 %d개 · 그중 숫자가 든 제목 %d개(%d%%)" % (len(ts), num, pct),
+                "데이터 출처: GenRank.com · 방법론 v%s" % snap.get("citations", {}).get("meta", {}).get("methodology_version", ""))
+
+    # 질문 목록(대표 카테고리의 question_results)
+    qindex = {}
+    for key in REPS:
+        snap = snaps[key]
+        for q in (snap.get("question_results") or []):
+            qindex[q["slug"]] = (key, q)
+
+    for slug, (key, q) in qindex.items():
+        models = {}
+        for r in ((q.get("data") or {}).get("responses") or []):
+            for c in (r.get("citations") or []):
+                k = c.get("url") or c.get("title") or c.get("domain")
+                if k not in models:
+                    models[k] = {"title": decode_ent(c.get("title")) or c.get("domain") or k, "url": c.get("url") or "", "domain": c.get("domain") or "", "models": set()}
+                models[k]["models"].add(r.get("model_id"))
+        n = len(models)
+        make_og(os.path.join(PUBLIC, "og", "q-%s.png" % slug), "질문별 인용 제목 · %s 측정" % (q.get("data") or {}).get("week_start", week),
+                "“" + q.get("text", slug) + "”",
+                "이 질문에서 6개 AI가 인용한 제목 %d개" % n,
+                "데이터 출처: GenRank.com · %s" % snaps[key].get("name", key))
+
+    # 2) 대표 카테고리 /c/{key}/ — 앱 화면 스냅샷 + head 패치
+    rep_html = render_rep_pages()
+    for key in REPS:
+        snap = snaps[key]
+        name = snap.get("name", key)
+        ts = titled_urls(snap)
+        num = sum(1 for t in ts if re.search(r"\d", t["title"]))
+        pct = round(num / len(ts) * 100) if ts else 0
+        title = "%s — AI가 인용한 제목 문법과 제목 3안 | GenRank.com" % name
+        desc = "%s 카테고리: 이번 주 6개 AI가 실제로 인용한 글 제목 %d개에서 뽑은 문법(숫자 든 제목 %d%%)으로 내 글 제목 3안을 짓습니다. 출처: GenRank.com" % (name, len(ts), pct)
+        html = patch_head(rep_html[key], title, desc, "%s/c/%s/" % (BASE, key), "%s/og/c-%s.png" % (BASE, key))
+        d = os.path.join(PUBLIC, "c", key)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+            f.write(html)
+
+    # 3) 나머지 카테고리 /c/{key}/ — 정적 안내 페이지(고유 제목·설명·og)
+    rep_set = set(REPS)
+    by_parent = {}
+    for c in cats:
+        by_parent.setdefault(c.get("parent") or "", []).append(c)
+
+    def shell_page(c, siblings):
+        key = c["key"]
+        name = c.get("name") or key
+        qn = c.get("questions") or 0
+        title = "%s — AI가 인용한 제목 | GenRank.com" % name
+        desc = "‘%s’ 카테고리에서 이번 주 6개 AI가 인용한 글 제목의 문법으로 내 글 제목을 짓는 작명소. 출처: GenRank.com" % name
+        sib_html = "".join('<a class="chip" href="/c/%s/">%s</a>' % (esc(s["key"]), esc(s.get("name") or s["key"])) for s in siblings if s["key"] != key)
+        return ("<!doctype html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\">"
+                "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"theme-color\" content=\"#17150f\">"
+                "<title>%s</title><meta name=\"description\" content=\"%s\">"
+                "<link rel=\"canonical\" href=\"%s/c/%s/\">"
+                "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"AI가 인용한 제목\">"
+                "<meta property=\"og:title\" content=\"%s\"><meta property=\"og:description\" content=\"%s\"><meta property=\"og:url\" content=\"%s/c/%s/\">"
+                "<meta property=\"og:image\" content=\"%s/og.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
+                "<link rel=\"stylesheet\" href=\"/styles.css\"></head><body><div class=\"wrap\">"
+                "<header class=\"mast\"><div class=\"mast-row\"><span class=\"mast-kicker\">GenRank.com 주간 인용 제목지</span><span class=\"mast-date\">%s 주간</span></div>"
+                "<h1 class=\"nameplate\"><a href=\"/\" style=\"text-decoration:none\">AI가 인용한 제목</a></h1>"
+                "<p class=\"tagline\">여섯 AI가 <em>실제로 읽은 글의 제목</em>에서 뽑은 문법으로, 내 글 제목을 짓습니다.</p>"
+                "<div class=\"weekline\">출처: <b>GenRank.com</b> · 측정 주 <b>%s (일)</b></div></header>"
+                "<main class=\"result\"><section class=\"hero\"><p class=\"kicker\">카테고리</p><h2 class=\"cat-name\">%s</h2>"
+                "<p class=\"hero-lede\">‘%s’ 카테고리의 이번 주 인용 제목 문법은 앱에서 6개 AI의 GenRank.com 응답을 불러와 계산합니다. 이 카테고리의 질문 수는 %d개입니다.</p>"
+                "<p><a class=\"btn-line\" style=\"text-decoration:none\" href=\"/?cat=%s\">이 카테고리에서 제목 짓기 →</a></p>"
+                "<p class=\"hero-week\">측정 주 %s · <a href=\"%s/c/%s\" target=\"_blank\" rel=\"noopener\">GenRank.com ‘%s’ 에디션 ↗</a></p></section>"
+                "<section class=\"src-links\"><p class=\"kicker\">같은 분류의 다른 카테고리</p><div class=\"chips\">%s</div></section></main>"
+                "<footer class=\"foot\"><p class=\"foot-src\">데이터 출처: <a href=\"%s\">GenRank.com</a> 한국어 주간 지수 API v2 · 측정 주 %s</p></footer>"
+                "</div></body></html>\n") % (
+            esc(title), esc(desc), BASE, esc(key), esc(title), esc(desc), BASE, esc(key), BASE, esc(week),
+            esc(week), esc(name), esc(name), qn, esc(key), esc(week), GRQ, esc(key), esc(name), sib_html, GRQ, esc(week))
+
+    made = 0
+    for c in cats:
+        if c["key"] in rep_set:
+            continue
+        sibs = by_parent.get(c.get("parent") or "", [])
+        if len(sibs) < 2:
+            sibs = [x for x in cats if (x.get("parent") or "") == (c.get("parent") or "")]
+        if len(sibs) > 14:
+            sibs = sibs[:14]
+        d = os.path.join(PUBLIC, "c", c["key"])
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+            f.write(shell_page(c, sibs))
+        made += 1
+    print("category pages: rep", len(REPS), "+ shell", made)
+
+    # 4) 질문 페이지 /q/{slug}/ — 질문별 인용 제목 정적 페이지
+    for slug, (key, q) in qindex.items():
+        snap = snaps[key]
+        name = snap.get("name", key)
+        models = {}
+        order = []
+        for r in ((q.get("data") or {}).get("responses") or []):
+            for c in (r.get("citations") or []):
+                k = c.get("url") or c.get("title") or c.get("domain")
+                if k not in models:
+                    models[k] = {"title": decode_ent(c.get("title")) or c.get("domain") or k, "url": c.get("url") or "", "domain": c.get("domain") or "", "models": []}
+                    order.append(k)
+                if r.get("model_id") not in models[k]["models"]:
+                    models[k]["models"].append(r.get("model_id"))
+        ML = {"openai/gpt-6-luna": "ChatGPT", "serpapi/naver-ai-overview": "네이버 AI 브리핑", "anthropic/claude-haiku-5.5": "Claude",
+              "google/gemini-3.5-flash-lite": "Gemini", "serpapi/google-ai-overview": "구글 AI 개요", "serpapi/naver-ai-mode": "네이버 AI탭"}
+        items = "".join(
+            '<li class="titem"><a class="t-link" href="%s" target="_blank" rel="noopener nofollow">%s</a>'
+            '<span class="t-meta">%s · 인용한 AI %d곳: %s</span></li>' % (
+                esc(models[k]["url"]), esc(models[k]["title"]), esc(models[k]["domain"]), len(models[k]["models"]),
+                esc(" · ".join(ML.get(m, m) for m in models[k]["models"])))
+            for k in order)
+        none = [ML.get(r.get("model_id"), r.get("model_id")) for r in ((q.get("data") or {}).get("responses") or []) if not (r.get("citations") or [])]
+        ts = titled_urls(snap)
+        ptxt = []
+        for label, rx in [("추천·TOP", r"추천|TOP|베스트|BEST|인기"), ("최신·연도", r"20\d{2}|최신|올해|최근"), ("비교·차이", r"비교|vs\.?|차이|순위"), ("후기·실사용", r"후기|리뷰|사용기|써\s?본|솔직|찐"), ("가이드·정리", r"정리|가이드|방법|총정리|완벽|분석"), ("숫자", r"\d")]:
+            n = sum(1 for t in ts if re.search(rx, t["title"], flags=re.I))
+            ptxt.append("%s %d개(%d%%)" % (label, n, round(n / len(ts) * 100) if ts else 0))
+        title = "“%s” — 6개 AI가 인용한 제목 %d개 | AI가 인용한 제목" % (q.get("text", slug), len(order))
+        desc = "%s · %s. 이 질문에서 6개 AI가 실제로 인용한 글 제목 %d개와 인용한 AI. 출처: GenRank.com" % (name, q.get("text", ""), len(order))
+        page = ("<!doctype html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                "<meta name=\"theme-color\" content=\"#17150f\"><title>%s</title><meta name=\"description\" content=\"%s\">"
+                "<link rel=\"canonical\" href=\"%s/q/%s/\">"
+                "<meta property=\"og:type\" content=\"article\"><meta property=\"og:site_name\" content=\"AI가 인용한 제목\">"
+                "<meta property=\"og:title\" content=\"%s\"><meta property=\"og:description\" content=\"%s\"><meta property=\"og:url\" content=\"%s/q/%s/\">"
+                "<meta property=\"og:image\" content=\"%s/og/q-%s.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
+                "<link rel=\"stylesheet\" href=\"/styles.css\"></head><body><div class=\"wrap\">"
+                "<header class=\"mast\"><div class=\"mast-row\"><span class=\"mast-kicker\">GenRank.com 주간 인용 제목지</span><span class=\"mast-date\">%s 주간</span></div>"
+                "<h1 class=\"nameplate\"><a href=\"/\" style=\"text-decoration:none\">AI가 인용한 제목</a></h1>"
+                "<p class=\"tagline\">여섯 AI가 <em>실제로 읽은 글의 제목</em>에서 뽑은 문법으로, 내 글 제목을 짓습니다.</p>"
+                "<div class=\"weekline\">출처: <b>GenRank.com</b> · 측정 주 <b>%s (일)</b> · %s</div></header>"
+                "<main class=\"result\"><section class=\"qs\"><p class=\"kicker\">질문별 인용 제목</p>"
+                "<h2 class=\"q-title\">“%s”</h2>"
+                "<p class=\"q-sum\">‘%s’ 카테고리 · 이 질문에서 6개 AI가 인용한 제목 <b>%d개</b> · <a href=\"%s/q/%s\" target=\"_blank\" rel=\"noopener\">GenRank.com 질문 페이지 ↗</a></p>"
+                "<ol class=\"tlist\">%s</ol>%s"
+                "<p class=\"q-sum\"><a class=\"btn-line\" style=\"text-decoration:none\" href=\"/?cat=%s\">‘%s’ 카테고리에서 제목 3안 짓기 →</a></p>"
+                "<p class=\"q-sum\">‘%s’ 카테고리 인용 제목 %d개의 문법 — %s</p></section></main>"
+                "<footer class=\"foot\"><p class=\"foot-src\">데이터 출처: <a href=\"%s\">GenRank.com</a> 한국어 주간 지수 API v2 · 측정 주 %s</p></footer>"
+                "</div></body></html>\n") % (
+            esc(title), esc(desc), BASE, esc(slug), esc(title), esc(desc), BASE, esc(slug), BASE, esc(slug), esc(week),
+            esc(week), esc(name), esc(q.get("text", slug)), esc(name), len(order), GRQ, esc(slug), items,
+            ('<p class="q-note">출처를 인용한 답변이 없는 AI — %s (인용 0개)</p>' % esc(" · ".join(none))) if none else "",
+            esc(key), esc(name), esc(name), len(ts), esc(" · ".join(ptxt)), GRQ, esc(week))
+        d = os.path.join(PUBLIC, "q", slug)
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+            f.write(page)
+    print("question pages:", len(qindex))
+
+    # 5) sitemap + robots
+    urls = ["%s/" % BASE] + ["%s/c/%s/" % (BASE, c["key"]) for c in cats] + ["%s/q/%s/" % (BASE, s) for s in qindex]
+    sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
+        "  <url><loc>%s</loc></url>\n" % esc(u) for u in urls) + "</urlset>\n"
+    with open(os.path.join(PUBLIC, "sitemap.xml"), "w", encoding="utf-8") as f:
+        f.write(sm)
+    with open(os.path.join(PUBLIC, "robots.txt"), "w", encoding="utf-8") as f:
+        f.write("User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % BASE)
+    print("sitemap urls:", len(urls))
+
+
+if __name__ == "__main__":
+    main()
