@@ -678,7 +678,8 @@
       return x.n === 0 && active.some(function (mo) { return mo.model_id === x.model_id; });
     });
     if (!missing.length) return;
-    var q = pickQuestion(state.data.questions || {});
+    var qbs = bestQuestionBreakdowns(state.data);
+    var q = qbs.length ? { text: qbs[0].text } : pickQuestion(state.data.questions || {});
     var pats = patternCounts(collectCitedPages(cit));
     var baseModel = {};
     st.perModel.forEach(function (x) { baseModel[x.model_id] = x.n; });
@@ -842,7 +843,8 @@
     var ans = function (x) { return (x || []).map(function (a) { return a.model_id + "=" + (a.answers || 0) + "/" + (a.cited_answers || 0); }).join(","); };
     var qs = (d.questions && d.questions.questions) || [];
     var hist = (d.history || []).map(function (h) { return (h.week_start || "") + ":" + dom(h.domains); }).join(";");
-    return [d.week_start || "", d.prev_week_start || "", dom(c.domains), ans(c.answers), dom(p.domains), ans(p.answers), qs.length, (d.questions && d.questions.total) || 0, hist].join("|");
+    var qres = (d.question_results || []).map(function (q) { return q.slug + ":" + ((q.data && q.data.responses) || []).length; }).join(",");
+    return [d.week_start || "", d.prev_week_start || "", dom(c.domains), ans(c.answers), dom(p.domains), ans(p.answers), qs.length, (d.questions && d.questions.total) || 0, hist, qres].join("|");
   }
 
   function refreshFromApi(key, token, cat) {
@@ -974,6 +976,7 @@
         '<p class="fine">인용 보장 아님 · 출처: GenRank.com</p></div>';
     } else {
       html += renderRevisit(rv, st, cit, prev, goal, data);
+      html += renderPlanCard(cat, data, cit, prev, qs, qTotal, st, goal);
       html += '<div class="stat-row">' +
         '<div class="stat"><b>' + totalCited + ' / ' + totalAnswers + '</b><span>답변 중 출처 인용</span></div>' +
         '<div class="stat"><b>' + esc(qTotal) + '</b><span>질문 · 하위 포함</span></div>' +
@@ -1037,6 +1040,110 @@
       if (ev) out += '<p class="rv-line rv-goal"><b>지난주 다음 글 목표(' + esc(goal.week) + ') 결과</b> — ' + goalEvalLine(ev) + '</p>';
     }
     out += '<p class="rv-fine">이번 주를 확인한 것으로 기록했습니다. 다음 새 측정 주(월요일 갱신)에 다시 변동을 알려 드립니다.</p></div>';
+    return out;
+  }
+
+  /* ── 질문별 AI 인용 (질문 결과 citations에 내 채널 도메인이 있는지) ── */
+  function questionBreakdown(qr) {
+    if (!qr || !qr.data || !qr.data.responses) return null;
+    var responses = qr.data.responses || [];
+    var rows = (state.models || []).map(function (mo) {
+      var resp = responses.filter(function (x) { return x.model_id === mo.model_id; })[0];
+      if (!resp || resp.status !== "ok") return { model_id: mo.model_id, label: mo.label, cited: null };
+      var hit = (resp.citations || []).some(function (c) { return channelMatches(c.domain); });
+      return { model_id: mo.model_id, label: mo.label, cited: hit };
+    });
+    var asked = rows.filter(function (r) { return r.cited !== null; });
+    var missing = asked.filter(function (r) { return !r.cited; }).map(function (r) { return r.label; });
+    return { slug: qr.slug, text: qr.text || qr.slug, intent: qr.intent || null, rows: rows, missing: missing, asked: asked.length };
+  }
+
+  /* 공략 질문: 이번 주 내 채널이 가장 많이 빠진 질문 순으로 정렬 */
+  function bestQuestionBreakdowns(data) {
+    var qrs = (data && data.question_results) || [];
+    return qrs.map(function (qr) { return questionBreakdown(qr); }).filter(Boolean)
+      .sort(function (a, b) { return (b.missing.length - a.missing.length) || (b.asked - a.asked); });
+  }
+
+  /* ── 이번 주 글쓰기 플랜 카드 (첫 화면: 빈틈 → 공략 질문 → 제목 패턴 → 목표 저장) ── */
+  function renderPlanCard(cat, data, cit, prev, qs, qTotal, st, goal) {
+    var active = st.active || [];
+    var missing = st.perModel.filter(function (x) {
+      return x.n === 0 && active.some(function (mo) { return mo.model_id === x.model_id; });
+    });
+    var prevSt = prev ? channelStatus(prev) : null;
+    var prevById = {};
+    if (prevSt) prevSt.perModel.forEach(function (x) { prevById[x.model_id] = x.n; });
+    var persistent = prevSt ? missing.filter(function (x) {
+      return modelAnswers(prev, x.model_id) > 0 && (prevById[x.model_id] || 0) === 0;
+    }).map(function (x) { return x.label; }) : [];
+    var qbs = bestQuestionBreakdowns(data);
+    var target = qbs[0] || null;
+    var qFallback = pickQuestion(qs);
+    var pages = collectCitedPages(cit);
+    var pats = patternCounts(pages);
+    var weekNow = data.week_start || cit.week_start || null;
+    var desc = channelDescriptor();
+
+    var out = '<section class="card plan-card" aria-label="이번 주 글쓰기 플랜">' +
+      '<div class="plan-head"><span class="plan-kicker">이번 주 글쓰기 플랜</span><span class="plan-week">' + esc(weekNow ? fmtWeek(weekNow) + ' 측정 주' : '') + ' · ' + esc(desc.label) + '</span></div>';
+
+    // ① 빈틈 AI
+    out += '<p class="plan-line"><b>① 빈틈 AI</b> ';
+    if (missing.length) {
+      out += esc(missing.map(function (x) { return x.label; }).join(' · '));
+      if (persistent.length) out += ' <span class="dc-gap gap2">2주 연속 빈틈 ' + persistent.length + '곳</span>';
+      var freshGap = missing.length - persistent.length;
+      if (prevSt && freshGap > 0) out += ' <span class="dc-gap gapnew">이번 주 새로 빠짐 ' + freshGap + '곳</span>';
+    } else {
+      out += active.length + '개 AI 모두 내 채널을 인용했습니다.';
+    }
+    out += '</p>';
+
+    // ② 공략 질문 (질문별 AI 인용)
+    out += '<p class="plan-line"><b>② 공략 질문</b> ';
+    if (target) {
+      out += '“' + esc(target.text) + '”';
+      out += ' <span class="plan-sub">이 질문에서 내 채널 누락 ' + target.missing.length + '/' + target.asked + '곳' +
+        (target.missing.length ? ' — ' + esc(target.missing.join('·')) : ' (모두 인용)') + '</span>';
+    } else if (qFallback) {
+      out += '“' + esc(qFallback.text) + '”';
+    } else {
+      out += '<span class="muted">등록된 질문이 없습니다.</span>';
+    }
+    out += '</p>';
+
+    // ③ 제목 패턴
+    out += '<p class="plan-line"><b>③ 제목 패턴</b> ';
+    if (pats.length) {
+      out += pats.slice(0, 3).map(function (p) {
+        return esc(p.label) + ' ' + p.n + '개(' + Math.round((p.n / pages.length) * 100) + '%)';
+      }).join(' · ') + ' <span class="plan-sub">제목 있는 인용 페이지 ' + pages.length + '개 중</span>';
+    } else {
+      out += '<span class="muted">제목 있는 인용 페이지가 없습니다.</span>';
+    }
+    out += '</p>';
+
+    // ④ 다음 글 목표 (저장 → 다음 새 측정 주에 결과 확인)
+    out += '<div class="plan-goal">';
+    if (goal && goal.week && weekNow && goal.week < weekNow) {
+      var ev = evalGoal(goal, data);
+      if (ev) out += '<p class="dc-goal-line"><span class="dc-goal-tag">지난주 목표 결과</span>' + esc(goal.week) + ' 저장 · ' + goalEvalLine(ev) + '</p>';
+      else out += '<p class="dc-goal-line"><span class="dc-goal-tag">지난주 목표</span>' + esc(goal.week) + ' 저장 · 채널이 바뀐 뒤라 결과를 비교하지 않았습니다.</p>';
+      if (missing.length) out += '<button type="button" class="btn small" data-action="goal">이번 주 설계로 목표 다시 저장</button> ';
+      out += '<button type="button" class="btn secondary small" data-action="goal-clear">목표 해제</button>';
+    } else if (goal && goal.week === weekNow) {
+      out += '<p class="dc-goal-line"><span class="dc-goal-tag">목표 저장됨</span>' + esc(goal.week) + ' 목표 — ' +
+        esc((goal.targets || []).map(function (t) { return t.label; }).join(' · ')) +
+        (goal.question ? ' · 질문 “' + esc(goal.question) + '”' : '') + (goal.pattern ? ' · ' + esc(goal.pattern) + '형' : '') +
+        '. 다음 새 측정 주에 이 AI들이 내 채널을 인용했는지 결과를 알려 드립니다.</p>' +
+        '<button type="button" class="btn secondary small" data-action="goal-clear">목표 해제</button>';
+    } else if (missing.length) {
+      out += '<button type="button" class="btn small" data-action="goal">이 설계를 다음 글 목표로 저장</button>' +
+        '<span class="plan-note">다음 새 측정 주에 타깃 AI가 내 채널을 인용했는지 결과를 알려 드립니다.</span>';
+    }
+    out += '</div>';
+    out += '<p class="fine">측정 주 ' + esc(weekNow || '—') + ' · 출처: GenRank.com · 질문별 인용은 /questions/{slug}/results 응답의 모델별 citations 기준(최대 3개 질문) · 인용 보장 아님</p></section>';
     return out;
   }
 
@@ -1136,10 +1243,10 @@
     var text;
     if (!matchedAny) {
       text = (activeModels.length ? '이번 주 ' + activeModels.length + '개 AI 중 어느 상위 50개 인용 도메인에도 내 채널이 없습니다. ' : '') +
-        (q ? '“' + esc(q.text) + '”에 답하는 글부터 겨냥해 보세요.' : '') + ' → 아래 ‘다음 글 설계’ 참고.';
+        (q ? '“' + esc(q.text) + '”에 답하는 글부터 겨냥해 보세요.' : '') + ' → 위 ‘이번 주 글쓰기 플랜’ 참고.';
     } else if (missing.length) {
       text = esc(missing.map(function (x) { return x.label; }).join("·")) + ' ' + missing.length + '곳은 이번 주 내 채널을 인용하지 않았어요.' +
-        (q ? ' “' + esc(q.text) + '”을 겨냥한 다음 글이 빈틈입니다.' : '') + ' → 아래 ‘다음 글 설계’ 참고.';
+        (q ? ' “' + esc(q.text) + '”을 겨냥한 다음 글이 빈틈입니다.' : '') + ' → 위 ‘이번 주 글쓰기 플랜’ 참고.';
     } else {
       text = (activeModels.length ? activeModels.length + '개 AI 모두 이번 주 내 채널을 인용했습니다. ' : '') +
         (q ? '“' + esc(q.text) + '” 주제로 다음 글을 이어가 보세요.' : '인용 상위 제목 패턴을 참고해 다음 글을 이어가 보세요.');
@@ -1218,7 +1325,8 @@
     }
     var allPages = collectCitedPages(cit);
     var pats = patternCounts(allPages);
-    var q = pickQuestion(qs);
+    var qbs = bestQuestionBreakdowns(data);
+    var q = qbs.length ? { text: qbs[0].text } : pickQuestion(qs);
     var qlist = ((qs && qs.questions) || []).filter(function (x) { return x && x.text && x.status !== "retired"; });
 
     var out = '<section class="card design-card" aria-label="다음 글 설계">' +
@@ -1256,10 +1364,24 @@
     }
     out += '</div>';
 
-    // ② 공략 질문
+    // ② 공략 질문 (질문별 AI 인용 표시)
     out += '<div class="dc-row"><div class="dc-label">② 공략 질문' +
       (qTotal ? ' <span class="dc-count">질문 ' + qTotal + '개 중 내 채널 인용 ' + (st.matched.length ? st.qMax + '개' : '0개') + '</span>' : '') + '</div>';
-    if (qlist.length) {
+    if (qbs.length) {
+      out += '<div class="dc-qlist">' + qbs.slice(0, 3).map(function (qb, i) {
+        var label = INTENT_LABELS[qb.intent] || null;
+        return '<div class="dc-qitem' + (i === 0 ? ' best' : '') + '">' +
+          '<div class="dc-qtitle">' + (i === 0 ? '<span class="dc-qbadge">공략 질문</span>' : '') + '“' + esc(qb.text) + '”' + (label ? ' <em>' + esc(label) + '</em>' : '') + '</div>' +
+          '<div class="dc-qmodels">' + qb.rows.map(function (r) {
+            var cls = r.cited === null ? 'na' : (r.cited ? 'hit' : 'miss');
+            return '<span class="qm ' + cls + '">' + esc(r.label) + (r.cited === null ? '' : (r.cited ? ' ✓' : ' ✗')) + '</span>';
+          }).join('') + '</div>' +
+          '<div class="dc-qmeta">' + (qb.asked
+            ? ('이 질문에서 내 채널 누락 ' + qb.missing.length + '/' + qb.asked + '곳' + (qb.missing.length ? ' — ' + esc(qb.missing.join('·')) : ' (모두 인용)'))
+            : '이번 주 응답 없음') + '</div></div>';
+      }).join("") + '</div>';
+      out += '<p class="fine">질문별 내 채널 인용은 GenRank API /questions/{slug}/results의 모델별 citations에 내 채널 도메인이 있는지로 판정했습니다(이번 주 응답 기준 · 최대 3개 질문). ✓ 인용 · ✗ 누락 · · 이번 주 응답 없음.</p>';
+    } else if (qlist.length) {
       out += '<div class="taglist">' + qlist.slice(0, 3).map(function (x, i) {
         var label = INTENT_LABELS[x.intent] || null;
         return '<span class="dc-qtag' + (i === 0 ? ' main' : '') + '">' + esc(x.text) + (label ? ' <em>' + esc(label) + '</em>' : '') + '</span>';
@@ -1303,27 +1425,6 @@
       plan = '이번 주 인용 상위 제목 패턴을 참고해 다음 글을 이어가 보세요.';
     }
     out += '<div class="dc-plan"><span class="dc-plan-tag">다음 글 제안</span><p>' + plan + '</p></div>';
-
-    // ④ 다음 글 목표 (저장 → 다음 새 측정 주에 결과 확인)
-    var weekNow = data.week_start || cit.week_start || null;
-    out += '<div class="dc-goal">';
-    if (goal && goal.week && weekNow && goal.week < weekNow) {
-      var ev = evalGoal(goal, data);
-      if (ev) out += '<p class="dc-goal-line"><span class="dc-goal-tag">지난주 목표 결과</span>' + esc(goal.week) + ' 저장 · ' + goalEvalLine(ev) + '</p>';
-      else out += '<p class="dc-goal-line"><span class="dc-goal-tag">지난주 목표</span>' + esc(goal.week) + ' 저장 · 채널이 바뀐 뒤라 결과를 비교하지 않았습니다.</p>';
-      if (missing.length) out += '<button type="button" class="btn small" data-action="goal">이번 주 설계로 목표 다시 저장</button> ';
-      out += '<button type="button" class="btn secondary small" data-action="goal-clear">목표 해제</button>';
-    } else if (goal && goal.week === weekNow) {
-      out += '<p class="dc-goal-line"><span class="dc-goal-tag">목표 저장됨</span>' + esc(goal.week) + ' 목표 — ' +
-        esc((goal.targets || []).map(function (t) { return t.label; }).join(' · ')) +
-        (goal.question ? ' · 질문 “' + esc(goal.question) + '”' : '') + (goal.pattern ? ' · ' + esc(goal.pattern) + '형' : '') +
-        '. 다음 새 측정 주에 이 AI들이 내 채널을 인용했는지 결과를 알려 드립니다.</p>' +
-        '<button type="button" class="btn secondary small" data-action="goal-clear">목표 해제</button>';
-    } else if (missing.length) {
-      out += '<button type="button" class="btn small" data-action="goal">이 설계를 다음 글 목표로 저장</button>' +
-        '<p class="fine">저장하면 다음 새 측정 주에 이 AI들이 내 채널을 인용했는지 재방문 변동과 ★ 내 채널 리포트에서 결과를 알려 드립니다.</p>';
-    }
-    out += '</div>';
     out += '<p class="fine">제목 패턴은 상위 50개 인용 도메인에 표시된 인용 페이지 제목을 키워드로 단순 집계한 수입니다(한 제목이 여러 패턴에 해당할 수 있음). ‘주로 읽은 유형’은 이번 주 그 AI 답변 중 해당 유형 출처를 인용한 답변 수(분모 = 그 AI의 답변 수). 제안은 인용을 보장하지 않습니다. · 출처: GenRank.com</p></section>';
     return out;
   }

@@ -106,7 +106,7 @@ button { font-family: inherit; }
   min-height: 44px; padding: 0 6px 0 13px; display: inline-flex; align-items: center; gap: 5px; cursor: pointer;
 }
 .chip .x {
-  width: 34px; height: 34px; margin-right: 1px; border: 0; background: transparent;
+  width: 40px; height: 40px; margin-right: 1px; border: 0; background: transparent;
   color: inherit; opacity: 0.65; font-size: 16px; line-height: 1; cursor: pointer;
 }
 .chip .chip-main .badge-new { margin-left: 1px; }
@@ -317,7 +317,7 @@ button { font-family: inherit; }
   background: #ebe5d7; border-radius: 13px; padding: 3px;
 }
 .vtab {
-  min-height: 40px; border: 0; background: transparent; border-radius: 10px;
+  min-height: 44px; border: 0; background: transparent; border-radius: 10px;
   font-size: 13px; font-weight: 700; color: var(--muted); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 5px;
 }
@@ -332,9 +332,9 @@ button { font-family: inherit; }
 /* ── 저장한 카테고리 하단 ── */
 .saved-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .saved-hint { font-size: 11px; color: var(--muted); line-height: 1.4; flex: 1; }
-.btn.small { min-height: 38px; padding: 0 11px; font-size: 12px; border-radius: 10px; white-space: nowrap; }
+.btn.small { min-height: 42px; padding: 0 12px; font-size: 12px; border-radius: 10px; white-space: nowrap; }
 .linkbtn {
-  border: 0; background: transparent; padding: 2px 0; color: var(--accent);
+  border: 0; background: transparent; padding: 8px 2px; color: var(--accent);
   font-size: 11.5px; font-weight: 700; text-decoration: underline; cursor: pointer;
 }
 
@@ -461,6 +461,37 @@ button { font-family: inherit; }
 .verify li { font-size: 11.5px; line-height: 1.55; color: var(--muted); margin-bottom: 4px; overflow-wrap: anywhere; }
 .verify li b { color: var(--ink); }
 .verify .fine { margin: 0 0 10px; }
+
+/* ── 이번 주 글쓰기 플랜 카드 (첫 화면) ── */
+.plan-card { margin-top: 12px; border: 1.5px solid #b9d8d2; background: linear-gradient(180deg, #f3faf8 0%, #ffffff 60%); }
+.plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; margin-bottom: 4px; }
+.plan-kicker { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 0.03em; padding: 3px 9px; border-radius: 999px; background: var(--accent-dark); color: #fff; }
+.plan-week { font-size: 10.5px; color: var(--muted); }
+.plan-line { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink); }
+.plan-line b { display: inline-block; font-weight: 800; color: var(--accent-dark); margin-right: 2px; }
+.plan-sub { display: block; font-size: 11px; color: var(--muted); line-height: 1.45; margin-top: 1px; }
+.plan-goal { margin-top: 10px; padding-top: 9px; border-top: 1px dashed var(--line); }
+.plan-goal .btn.small { min-height: 42px; }
+.plan-note { display: block; font-size: 10.5px; color: var(--muted); margin-top: 5px; line-height: 1.4; }
+
+/* ── 질문별 AI 인용 ── */
+.dc-qlist { display: flex; flex-direction: column; gap: 8px; }
+.dc-qitem { border: 1px solid var(--line); border-radius: 12px; padding: 9px 10px; background: var(--bg); }
+.dc-qitem.best { border-color: #b9d8d2; background: #f1f9f7; }
+.dc-qtitle { font-size: 12.5px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+.dc-qtitle em { font-style: normal; font-size: 10px; font-weight: 700; color: var(--accent-dark); margin-left: 3px; }
+.dc-qbadge { display: inline-block; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px; background: var(--accent-dark); color: #fff; margin-right: 4px; vertical-align: 1px; }
+.dc-qmodels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.qm { font-size: 10.5px; padding: 2px 6px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); white-space: nowrap; }
+.qm.hit { background: var(--accent-soft); border-color: #b9d8d2; color: var(--accent-dark); font-weight: 700; }
+.qm.miss { background: #fde8e8; border-color: #f3c6c6; color: var(--danger); font-weight: 700; }
+.qm.na { opacity: 0.65; }
+.dc-qmeta { margin-top: 5px; font-size: 11px; color: var(--muted); line-height: 1.45; }
+
+/* ── 접근성: 키보드 포커스 표시 ── */
+button:focus-visible, a:focus-visible, input:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
 
 @media (min-width: 420px) {
   .ai-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }

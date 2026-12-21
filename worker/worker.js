@@ -105,6 +105,23 @@ function trimCitations(c) {
   };
 }
 
+/** 질문 하나의 모델별 인용 응답을 공략 질문 카드용으로 줄인다 */
+function trimQuestionResults(r) {
+  return {
+    week_start: (r && r.week_start) || null,
+    responses: ((r && r.responses) || []).map((x) => ({
+      model_id: x.model_id,
+      status: x.status || "ok",
+      entities: (x.entities || []).slice(0, 5).map((e) => e.name),
+      citations: (x.citations || []).slice(0, 20).map((c) => ({
+        domain: c.domain || "",
+        url: c.url || "",
+        title: c.title || "",
+      })),
+    })),
+  };
+}
+
 async function loadCategoryIndex(env, origin) {
   if (CATEGORY_INDEX) return CATEGORY_INDEX;
   if (!env.ASSETS) return null;
@@ -287,7 +304,7 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 1) Cache API (엣지) 확인
   const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
-  const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket + "&v=2", { method: "GET" });
+  const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket + "&v=3", { method: "GET" });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -303,7 +320,7 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 2) KV 캐시
   const kv = env.AI_READS_KV;
-  const kvKey = `v2:cat:${weekBucket}:${key}`;
+  const kvKey = `v3:cat:${weekBucket}:${key}`;
   let entry = null;
   if (kv) {
     try {
@@ -441,6 +458,34 @@ async function handleCategory(key, request, env, ctx, url) {
     questions = { total: knownQuestions === null ? 0 : knownQuestions, questions: [] };
   }
 
+  // 4-4) 공략 질문별 AI 인용 (질문 결과) — 활성 질문 최대 3개. 실패해도 핵심 흐름은 계속.
+  let questionResults = [];
+  let qresSlugs = "";
+  const qList = questions.questions || [];
+  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 3).map((q) => q.slug);
+  if (qSlugs.length) {
+    qresSlugs = qSlugs.join(",");
+    if (entry && entry.qres_slugs === qresSlugs && Array.isArray(entry.question_results) && entry.question_results.length) {
+      questionResults = entry.question_results;
+    } else {
+      const acc = [];
+      for (const slug of qSlugs) {
+        const qr = await upstream(`/questions/${encodeURIComponent(slug)}/results?language=ko`, env, undefined);
+        if (qr.kind === "ok") {
+          const meta = qList.filter((q) => q.slug === slug)[0] || {};
+          acc.push({
+            slug,
+            text: meta.text || (qr.data.question || {}).text || slug,
+            intent: meta.intent || null,
+            data: trimQuestionResults(qr.data),
+          });
+          usedLive = true;
+        }
+      }
+      questionResults = acc;
+    }
+  }
+
   const payload = {
     source: SOURCE,
     key,
@@ -453,6 +498,7 @@ async function handleCategory(key, request, env, ctx, url) {
     prev_citations: prevCitations,
     history,
     questions,
+    question_results: questionResults,
   };
 
   const newEntry = {
@@ -465,6 +511,8 @@ async function handleCategory(key, request, env, ctx, url) {
     history_weeks: historyWeeks.join(","),
     questions,
     questions_week: weekStart,
+    question_results: questionResults,
+    qres_slugs: qresSlugs,
     etags: newEtags,
     payload,
   };
