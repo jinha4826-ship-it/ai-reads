@@ -1545,17 +1545,8 @@
 
   /* ── 제목 패턴별 참고 인용 사례 (순위 목록 대신 패턴별 대표 글) ── */
   function renderTopPages(cit, prev) {
-    var seen = new Map();
-    (cit.domains || []).forEach(function (d) {
-      (d.urls || []).forEach(function (u) {
-        if (!u.url) return;
-        var cur = seen.get(u.url);
-        if (!cur || (u.responses || 0) > cur.responses) {
-          seen.set(u.url, { url: u.url, title: u.title || u.url, responses: u.responses || 0, domain: d.domain, type: d.type });
-        }
-      });
-    });
-    var pages = Array.from(seen.values()).filter(function (p) { return !isBareDomainTitle(p.title, p.domain); });
+    // 제목이 있는 인용 페이지만 (다음 글 설계의 제목 패턴 집계와 같은 모집단)
+    var pages = collectCitedPages(cit);
     var byResp = function (a, b) { return b.responses - a.responses || (b.domain.length - a.domain.length) || 0; };
 
     var prevUrls = new Set();
