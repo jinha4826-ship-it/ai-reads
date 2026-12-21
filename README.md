@@ -5,6 +5,7 @@
 - 배포 주소: <https://ai-reads.pages.dev>
 - 데이터 출처: **GenRank.com** 한국어 주간 지수 API v2 (<https://www.genrank.com/api/v2/docs.md>)
 - 측정 주: GenRank.com 한국어 지수는 일요일 00:00 KST에 시작해 01:30 KST 무렵 발행됩니다. 앱의 정적 스냅샷(`bootstrap.js`·`snapshots/*`·`meta.json`)은 매주 월요일 09:10 KST GitHub Actions가 갱신합니다.
+- 정적 프리렌더: `public/index.html`은 기본 카테고리(`software-social-dating`)의 첫 화면(글쓰기 플랜·내 채널 카드·수치·다음 글 설계)을 **HTML에 미리 채워 둡니다**(`scripts/prerender.py`). JavaScript를 실행하지 않는 크롤러·미리보기에서도 같은 내용이 보이고, 브라우저에서는 `app.js`가 같은 내용으로 다시 그린 뒤 `/api/category/...`로 최신화합니다.
 
 ### 기존에 하던 일 → 이 앱이 줄이는 수고 (2026-12-20 측정 주 · 데이팅 앱 기준)
 
@@ -15,6 +16,18 @@
 | 어느 AI가 나를 빼먹었는지 찾기 | 질문 3개 × AI 6곳 = 18칸 대조 | 이번 주 글쓰기 플랜: "이 질문에서 내 채널 누락 4/6곳 — ChatGPT·Claude·Gemini·구글 AI 개요" |
 | 다음 글 주제·제목 정하기 | 인기 글 제목 77개를 눈으로 훑기 | 제목 패턴 7종 집계(추천·TOP 31%, 최신·연도 29% …) + 대표 인용 제목 + 다음 글 제안 1줄 |
 | 다음 주에 효과 확인 | 지난주 캡처·메모와 대조 | ☆ 저장 → 새 측정 주 배지 → 재방문 변동 스트립 → **다음 글 목표 결과**(ChatGPT 0→1 ✓ …) |
+
+## 독립 대조: GenRank.com 공개 페이지
+
+화면의 수치가 같은 주 원자료와 맞는지는 GenRank.com의 공개 페이지에서 누구나 바로 대조할 수 있습니다. 앱의 카테고리 제목 옆 **「GenRank.com 공개 페이지↗」**, 공략 질문·질문 목록의 **↗** 링크가 해당 페이지로 연결됩니다.
+
+| 화면의 표시 | 공개 페이지에서 대조 |
+|---|---|
+| 측정 주 2026-12-20 (일) · 방법론 v7.2 · 질문 6개 | <https://www.genrank.com/ko-kr/c/software-social-dating> — 「에디션 2026년 12월 20일 · 주차 2026-52 · 방법론 v7.2 · 질문 6개의 점수를 합산한 지수」 |
+| 공략 질문 “가장 좋은 데이팅 앱은?” 에서 내 채널(blog.naver.com) 인용: 네이버 AI 브리핑 ✓ · 네이버 AI탭 ✓ / ChatGPT ✗ · Claude ✗ · Gemini ✗ · 구글 AI 개요 ✗ | <https://www.genrank.com/ko-kr/q/dating-apps-ko> — 「이 질문의 답변이 인용한 출처」 표의 `blog.naver.com` 행: **AI 2곳: 네이버 AI 브리핑, 네이버 AI탭** (ChatGPT·Claude·Gemini·구글 AI 개요의 출처 목록에는 없음) |
+| 질문별 ChatGPT 인용 출처 4개: appbrain.com · sensortower.com · apps.apple.com · similarweb.com | 같은 질문 페이지의 ChatGPT 출처 목록 「appbrain.com sensortower.com apps.apple.com similarweb.com」과 일치 |
+
+위 공개 페이지들은 JS 없이도 열리는 정적 페이지이며, 앱은 같은 주의 GenRank API v2 `citations`·`questions`·`/questions/{slug}/results`·`/runs` 응답만 사용합니다.
 
 ## 스크린샷 (실제 배포본, 375px 모바일 · 2026-12-20 측정 주)
 
@@ -34,7 +47,7 @@
 
 ## 실행 흐름 (3분 · 매주 월요일 반복)
 
-1. **열면 바로** — 기본 카테고리('데이팅 앱')의 이번 주 실측 결과와 **이번 주 글쓰기 플랜** 카드가 로딩 없이 그려집니다. 상단에 `출처: GenRank.com · 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST`가 표시됩니다.
+1. **열면 바로** — 기본 카테고리('데이팅 앱')의 이번 주 실측 결과와 **이번 주 글쓰기 플랜** 카드가 로딩 없이 그려집니다. 상단에 `출처: GenRank.com · 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST`가 표시되고, 그 아래 **「처음이신가요? — 매주 월요일 3분 사용법」**을 펼치면 4단계 흐름이 나옵니다.
 2. **내 채널 선택** — 네이버 블로그(`blog.naver.com`) · 티스토리(`*.tistory.com`) · 브런치 · 유튜브 · 인스타그램 · 직접 입력 도메인 중 하나를 고르면, 어느 AI에 몇 개의 답변으로 인용됐는지, 최근 4주 추이가 어떻게 움직였는지, 실제 인용 글 제목·URL이 무엇인지 보여 줍니다.
 3. **이번 주 글쓰기 플랜 → 다음 글 설계** — 빈틈 AI(2주 연속인지 이번 주 새로 빠졌는지), 공략 질문과 질문별 AI ✓/✗, 제목 패턴, 다음 글 제안을 확인하고 **「이 설계를 다음 글 목표로 저장」**을 누릅니다(타깃 AI·공략 질문·제목 패턴이 목표로 기록).
 4. **☆ 저장** — 카테고리를 저장하면 상단 루프라인과 '★ 저장한 카테고리'에 모입니다.
@@ -44,7 +57,8 @@
 
 | 확인 항목 | 실측 결과 |
 |---|---|
-| 첫 페인트 즉시 렌더 | `/api/**` 요청을 **응답 없이 붙잡아 둔 채로도** `.hero`까지 320ms (캐시 없는 첫 로드), 로딩 스켈레톤 **0개**, 히어로 수치 `3 / 6 · 12 · 6`, 인용 글 5개, 6개 AI 카드 6개, TOP 5 5개, 지난주 변동 4줄, 글쓰기 플랜·다음 글 설계 카드 |
+| 첫 페인트 즉시 렌더 | `/api/**` 요청을 **응답 없이 붙잡아 둔 채로도** `.hero`까지 0.3~0.7초 (캐시 없는 첫 로드, 실측 320~661ms), 로딩 스켈레톤 **0개**, 히어로 수치 `3 / 6 · 12 · 6`, 인용 글 5개, 6개 AI 카드 6개, TOP 5 5개, 지난주 변동 4줄, 글쓰기 플랜·다음 글 설계 카드 |
+| JS 없는 크롤러/미리보기 | `curl https://ai-reads.pages.dev/`의 정적 HTML(31,873바이트)에 `이번 주 글쓰기 플랜`, `이 설계를 다음 글 목표로 저장`, `네이버 블로그`, `33 / 36`, `다음 글 설계`, `처음이신가요? — 매주 월요일 3분 사용법`이 포함(정적 프리렌더). JS를 끈 브라우저에서도 같은 내용 표시 |
 | 콘솔 오류 | **0건** (첫 진입·API 최신화·채널 전환·검색·저장·리포트·재방문 전환·목표 저장 모두) |
 | 가로 넘침 | `document.documentElement.scrollWidth = 375` (375px 뷰포트) |
 | 측정 주 최신화 | `/api/meta` 200 `KV_HIT`, `/api/category/software-social-dating` 200 → 화면·수치 동일(`3 / 6 · 12 · 6`) |
@@ -139,7 +153,8 @@ AI별 답변·출처 인용 — ChatGPT 6/6 · 네이버 AI 브리핑 6/6 · Cla
 
 ```
 public/                      정적 프런트 (빌드 도구 없음, 바닐라 HTML/CSS/JS)
-  index.html · styles.css · app.js
+  index.html                 scripts/index.template.html 의 슬롯을 prerender.py 로 채운 정적 프리렌더 결과
+  styles.css · app.js
   data/bootstrap.js          첫 페인트 즉시 렌더용 부트 데이터(기본 카테고리 스냅샷+모델+측정 주) — build_bootstrap.py 생성
   data/categories.json       622개 카테고리 목록 (주 1회 스냅샷)
   data/models.json           6개 AI 모델 표시 정보
@@ -148,6 +163,8 @@ public/                      정적 프런트 (빌드 도구 없음, 바닐라 H
 docs/                        README용 실제 배포본 스크린샷 (375px 모바일)
   mobile-preview.png · mobile-design.png · mobile-report.png
 worker/worker.js             Cloudflare Pages Function (/api/*) — GenRank API 프록시
+scripts/index.template.html  index.html 템플릿 (<!--slot:...--> 자리 포함)
+scripts/prerender.py         템플릿 슬롯에 기본 상태 렌더 결과를 채워 public/index.html 생성 (Playwright 필요)
 scripts/snapshot.py          주간 스냅샷 (GitHub Actions, GENRANK_API_KEY secret)
 scripts/build_bootstrap.py   public/data/*.json → public/data/bootstrap.js (snapshot.py가 자동 호출)
 scripts/deploy_pages.py      Cloudflare Pages 직접 업로드 (정적 에셋 + _worker.bundle)
@@ -186,6 +203,9 @@ GenRank API v2는 CORS 헤더가 없고 키를 브라우저에 넣을 수 없으
 ```bash
 # 0) 첫 페인트 부트 파일 생성 (스냅샷 갱신 뒤 자동 호출됨)
 python3 scripts/build_bootstrap.py
+
+# 0-1) 정적 프리렌더 (UI·스냅샷 변경 뒤 다시 실행, Playwright Chromium 필요)
+python3 scripts/prerender.py
 
 # 1) 스냅샷 (선택: 주간 데이터 갱신)
 GENRANK_API_KEY=... python3 scripts/snapshot.py
