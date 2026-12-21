@@ -35,6 +35,7 @@
     { id: "brunch", label: "브런치", desc: "brunch.co.kr" },
     { id: "youtube", label: "유튜브", desc: "youtube.com" },
     { id: "instagram", label: "인스타그램", desc: "instagram.com" },
+    { id: "newsletter", label: "뉴스레터", desc: "substack.com·stibee.com" },
     { id: "custom", label: "내 홈페이지", desc: "직접 입력" }
   ];
 
@@ -504,6 +505,7 @@
       case "brunch": return d === "brunch.co.kr" || d === "m.brunch.co.kr";
       case "youtube": return d === "youtube.com" || d === "youtu.be" || d.slice(-12) === ".youtube.com";
       case "instagram": return d === "instagram.com" || d.slice(-14) === ".instagram.com";
+      case "newsletter": return ["substack.com", "beehiiv.com", "stibee.com", "mailchi.mp", "convertkit.com", "ghost.io"].some(function (h) { return d === h || d.slice(-(h.length + 1)) === "." + h; });
       case "custom":
         var c = state.customDomain;
         return !!c && (d === c || d.slice(-(c.length + 1)) === "." + c);
@@ -701,6 +703,63 @@
     var key = state.currentKey;
     if (state.goals && state.goals[key]) { delete state.goals[key]; persistGoals(); }
     rerenderCurrent();
+  }
+
+  /* ───────── 글쓰기 브리프 복사 (다음 글 메모에 붙여넣기용 텍스트) ───────── */
+  function buildBriefText() {
+    var cat = state.catByKey.get(state.currentKey);
+    var data = state.data;
+    if (!cat || !data || !data.citations) return "";
+    var cit = data.citations;
+    var st = channelStatus(cit);
+    var active = st.active || [];
+    var missing = st.perModel.filter(function (x) {
+      return x.n === 0 && active.some(function (mo) { return mo.model_id === x.model_id; });
+    });
+    var prevSt = data.prev_citations ? channelStatus(data.prev_citations) : null;
+    var prevById = {};
+    if (prevSt) prevSt.perModel.forEach(function (x) { prevById[x.model_id] = x.n; });
+    var persistent = prevSt ? missing.filter(function (x) {
+      return modelAnswers(data.prev_citations, x.model_id) > 0 && (prevById[x.model_id] || 0) === 0;
+    }).length : 0;
+    var qbs = bestQuestionBreakdowns(data);
+    var q = qbs.length ? qbs[0] : null;
+    var pages = collectCitedPages(cit);
+    var pats = patternCounts(pages);
+    var week = data.week_start || cit.week_start || "";
+    var lines = [];
+    lines.push('[AI가 읽는 곳] 이번 주 글쓰기 브리프 — ' + cat.name + ' (' + week + ' 측정 주) · ' + channelDescriptor().label + ' (' + (state.channel === "custom" ? state.customDomain : channelMeta(state.channel).desc) + ')');
+    if (missing.length) lines.push('① 빈틈 AI: ' + missing.map(function (x) { return x.label; }).join(' · ') + (persistent ? ' (2주 연속 빈틈 ' + persistent + '곳)' : ''));
+    else lines.push('① 빈틈 AI: 이번 주 측정된 ' + active.length + '개 AI 모두 내 채널을 인용');
+    if (q) lines.push('② 공략 질문: “' + q.text + '”' + (q.missing.length ? ' — 이 질문에서 내 채널 누락 ' + q.missing.length + '/' + q.asked + '곳 (' + q.missing.join('·') + ')' : ''));
+    else { var qp = pickQuestion(data.questions || {}); if (qp) lines.push('② 공략 질문: “' + qp.text + '”'); }
+    if (pats.length) lines.push('③ 제목 패턴: ' + pats.slice(0, 4).map(function (p) { return p.label + ' ' + p.n + '개(' + Math.round((p.n / pages.length) * 100) + '%)'; }).join(' · '));
+    var examples = pages.filter(function (e) { return !isBareDomainTitle(e.title, e.domain); }).sort(function (a, b) { return b.responses - a.responses; }).slice(0, 2);
+    if (examples.length) lines.push('④ 참고 인용 사례: ' + examples.map(function (e) { return '“' + cleanText(e.title) + '” (' + e.domain + ' · 인용 답변 ' + e.responses + '개)'; }).join(' / '));
+    lines.push('출처: GenRank.com · 인용 보장 아님');
+    return lines.join('\n');
+  }
+
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      var ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyBrief() {
+    var text = buildBriefText();
+    var msg = $("planCopyMsg");
+    var done = function (ok) { if (msg) msg.textContent = ok ? "복사됨 ✓ 다음 글 메모에 붙여넣어 보세요" : "복사하지 못했습니다"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () { done(fallbackCopy(text)); });
+    } else {
+      done(fallbackCopy(text));
+    }
   }
 
   /* ───────── 카테고리 불러오기 (스냅샷 즉시 → API 최신화) ───────── */
@@ -1144,6 +1203,8 @@
         '<span class="plan-note">다음 새 측정 주에 타깃 AI가 내 채널을 인용했는지 결과를 알려 드립니다.</span>';
     }
     out += '</div>';
+    out += '<div class="plan-copy"><button type="button" class="btn secondary small" data-action="copy">글쓰기 브리프 복사</button>' +
+      '<span class="plan-copy-msg" id="planCopyMsg" aria-live="polite"></span></div>';
     out += '<p class="fine">측정 주 ' + esc(weekNow || '—') + ' · 출처: GenRank.com · 질문별 인용은 /questions/{slug}/results 응답의 모델별 citations 기준(최대 3개 질문) · 인용 보장 아님</p></section>';
     return out;
   }
@@ -1482,7 +1543,7 @@
     return out;
   }
 
-  /* ── 이번 주 실제 인용 글 TOP 5 ── */
+  /* ── 제목 패턴별 참고 인용 사례 (순위 목록 대신 패턴별 대표 글) ── */
   function renderTopPages(cit, prev) {
     var seen = new Map();
     (cit.domains || []).forEach(function (d) {
@@ -1494,28 +1555,39 @@
         }
       });
     });
-    var pages = Array.from(seen.values()).sort(function (a, b) {
-      return b.responses - a.responses || (b.domain.length - a.domain.length) || 0;
-    }).slice(0, 5);
+    var pages = Array.from(seen.values()).filter(function (p) { return !isBareDomainTitle(p.title, p.domain); });
+    var byResp = function (a, b) { return b.responses - a.responses || (b.domain.length - a.domain.length) || 0; };
 
     var prevUrls = new Set();
     if (prev) (prev.domains || []).forEach(function (d) { (d.urls || []).forEach(function (u) { prevUrls.add(u.url); }); });
 
-    var out = '<section class="card" aria-label="이번 주 인용 글 TOP 5"><h3>다음 글 참고 사례 — 이번 주 가장 많이 인용된 글 5개</h3>' +
-      '<p class="fine" style="margin:0 0 8px">이번 주 AI가 실제로 인용한 글 TOP 5입니다. 제목 옆 표시는 ‘다음 글 설계’와 같은 제목 키워드 패턴입니다.</p>';
+    var out = '<section class="card" aria-label="제목 패턴별 참고 인용 사례"><h3>제목 패턴별 참고 인용 사례</h3>' +
+      '<p class="fine" style="margin:0 0 8px">이번 주 인용 페이지를 ‘다음 글 설계’와 같은 제목 키워드 패턴으로 묶어, 각 패턴에서 인용 답변 수가 가장 많은 글을 하나씩 골랐습니다. 다음 글 제목을 정할 때 참고하세요.</p>';
     if (!pages.length) {
       out += '<p class="diff-empty">이번 주 인용 페이지(제목·URL) 목록이 비어 있습니다.</p></section>';
       return out;
     }
-    out += '<ol class="page-list">' + pages.map(function (p, i) {
+    var groups = [];
+    var used = new Set();
+    var patList = patternCounts(pages);
+    patList.forEach(function (pt) {
+      var def = TITLE_PATTERNS.filter(function (x) { return x.id === pt.id; })[0];
+      var ex = pages.filter(function (p) { return !used.has(p.url) && def.re.test(p.title); }).sort(byResp)[0];
+      if (ex) { used.add(ex.url); groups.push({ label: pt.label, n: pt.n, p: ex }); }
+    });
+    if (groups.length < 3) {
+      pages.slice().sort(byResp).forEach(function (p) {
+        if (groups.length < 3 && !used.has(p.url)) { used.add(p.url); groups.push({ label: "그 밖의 인용 사례", n: null, p: p }); }
+      });
+    }
+    out += '<ol class="page-list pattern-list">' + groups.slice(0, 5).map(function (g) {
+      var p = g.p;
       var isNew = !!prev && !prevUrls.has(p.url);
-      var patLabels = TITLE_PATTERNS.filter(function (pt) { return pt.re.test(p.title); }).slice(0, 2).map(function (pt) { return pt.label; });
-      return '<li><span class="rank">' + (i + 1) + '</span><div style="min-width:0">' +
+      return '<li><span class="rank ptag-rank">' + esc(g.label) + (g.n !== null ? ' <b>' + g.n + '</b>' : '') + '</span><div style="min-width:0">' +
         '<a class="pt" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer"><span class="ttl">' + esc(cleanText(p.title)) + (isNew ? ' <span class="badge-new">신규</span>' : '') + '</span></a>' +
-        '<div class="pmeta">' + esc(p.domain) + ' · ' + esc(TYPE_LABELS[p.type] || p.type || "기타") + ' · <b>인용 답변 ' + p.responses + '개</b>' +
-        (patLabels.length ? ' · <span class="ptag">' + esc(patLabels.join('·')) + '</span>' : '') + '</div></div></li>';
+        '<div class="pmeta">' + esc(p.domain) + ' · ' + esc(TYPE_LABELS[p.type] || p.type || "기타") + ' · <b>인용 답변 ' + p.responses + '개</b></div></div></li>';
     }).join("") + '</ol>' +
-      '<p class="fine">도메인마다 가장 많이 인용된 페이지(최대 10개) 중 인용 답변 수 상위 5개 · ' + (prev ? '“신규”는 지난주(' + esc(prev.week_start || "") + ') 상위 목록에 없던 페이지' : '지난주 비교 데이터 없음') + ' · 출처: GenRank.com</p></section>';
+      '<p class="fine">제목 패턴별 개수는 제목 있는 인용 페이지 ' + pages.length + '개의 제목 키워드 집계(한 제목이 여러 패턴에 해당 가능)이고, 각 패턴의 사례는 그 패턴에 해당하는 페이지 중 인용 답변 수 최상위 글입니다. ' + (prev ? '“신규”는 지난주(' + esc(prev.week_start || "") + ') 상위 목록에 없던 페이지' : '지난주 비교 데이터 없음') + ' · 출처: GenRank.com</p></section>';
     return out;
   }
 
@@ -1966,6 +2038,7 @@
         if (act === "save") toggleSave();
         if (act === "goal") saveGoal();
         if (act === "goal-clear") clearGoal();
+        if (act === "copy") copyBrief();
         if (act === "more-q") {
           state.qExpanded = !state.qExpanded;
           rerenderCurrent();

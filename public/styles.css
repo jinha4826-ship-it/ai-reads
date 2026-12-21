@@ -462,6 +462,12 @@ button { font-family: inherit; }
 .verify li b { color: var(--ink); }
 .verify .fine { margin: 0 0 10px; }
 
+/* ── 패턴별 참고 사례 · 브리프 복사 ── */
+.page-list .rank.ptag-rank { flex: 0 0 auto; width: auto; min-width: 22px; height: 22px; padding: 0 8px; white-space: nowrap; font-size: 10.5px; font-weight: 800; border-radius: 7px; }
+.page-list .rank.ptag-rank b { font-weight: 800; opacity: 0.7; margin-left: 2px; }
+.plan-copy { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.plan-copy-msg { font-size: 11px; color: var(--accent); font-weight: 700; }
+
 /* ── 처음이신가요? 사용법 · 공개 페이지 링크 ── */
 .howto { margin-top: 8px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); padding: 0 11px; }
 .howto summary { padding: 9px 0; font-size: 12px; font-weight: 700; color: var(--accent-dark); cursor: pointer; }
