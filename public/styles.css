@@ -39,8 +39,8 @@ em { font-style: normal; }
 
 /* ───────── 머리글 ───────── */
 .mast { padding: 16px 0 6px; border-top: 4px solid var(--ink); margin-top: 14px; }
-.mast-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
-  border-bottom: 1px solid var(--ink); padding-bottom: 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mast-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; white-space: nowrap;
+  border-bottom: 1px solid var(--ink); padding-bottom: 6px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
 .mast-kicker { color: var(--ink); font-weight: 600; }
 .nameplate { font-family: var(--serif); font-weight: 700; font-size: 42px; line-height: 1.02; letter-spacing: -0.035em; margin: 14px 0 6px; }
 .tagline { margin: 0; font-size: 16.5px; line-height: 1.5; color: #2c2820; max-width: 30em; }
@@ -83,6 +83,7 @@ em { font-style: normal; }
 
 /* ───────── 공통 지면 ───────── */
 .result { margin-top: 10px; }
+.duo { display: block; }
 section { margin: 0 0 30px; }
 .kicker { margin: 0 0 6px; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--red); text-transform: none; }
 .sec-title { font-family: var(--serif); font-weight: 700; font-size: 23px; line-height: 1.28; letter-spacing: -0.02em; margin: 0 0 12px; }
@@ -183,6 +184,8 @@ section { margin: 0 0 30px; }
 .qlist a:hover { text-decoration: underline; }
 .qlist .q-meta-line { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .q-note { margin: 8px 0 0; font-size: 12.5px; color: #7a3b2c; }
+.q-more { margin: 10px 0 0; }
+.q-more .btn-line { padding: 6px 10px; font-size: 12.5px; }
 
 /* ───────── 05 인용 제목 전체 ───────── */
 .titles { border-top: 2px solid var(--ink); padding-top: 12px; }
@@ -257,9 +260,10 @@ section { margin: 0 0 30px; }
 
   /* 데스크톱 지면: 왼쪽 = 제목 짓기 / 오른쪽 = 문법·질문, 아래 = 전체 목록 2단 */
   .result { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
-  .result > .hero, .result > .saved, .result > .lab, .result > .gram, .result > .qs, .result > .titles, .result > .raw, .result > .src-links, .result > .empty { grid-column: 1 / -1; }
-  .result > .lab { grid-column: 1; grid-row: auto; }
-  .result > .qs { grid-column: 2; grid-row: auto; border-top: 2px solid var(--ink); }
+  .result > .hero, .result > .saved, .result > .duo, .result > .gram, .result > .titles, .result > .raw, .result > .src-links, .result > .empty { grid-column: 1 / -1; }
+  .duo { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
+  .duo > .lab { border-right: 1px solid var(--rule-2); padding-right: 32px; }
+  .duo > .qs { padding-left: 0; }
   .result > .gram { grid-column: 1 / -1; }
   .result > .titles { grid-column: 1 / -1; }
   .tlist { column-count: 2; column-gap: 40px; }
@@ -268,8 +272,6 @@ section { margin: 0 0 30px; }
   .gram-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
   .gram-list li:nth-child(2) { border-top: 1px solid var(--ink); }
   .idea-title { font-size: 28px; }
-  .lab { border-right: 1px solid var(--rule-2); padding-right: 32px; }
-  .qs { border-left: 0; padding-left: 0; }
 }
 @media (min-width: 1180px) {
   .nameplate { font-size: 66px; }

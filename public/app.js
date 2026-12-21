@@ -49,7 +49,7 @@
 
   var state = {
     key: BOOT_KEY, snap: null, source: "boot", reqTok: 0,
-    kw: "", round: 0, filter: "all", qslug: null,
+    kw: "", round: 0, filter: "all", qslug: null, qAll: false,
     titles: [], counts: {}, newInfo: null, ideas: [],
     saved: loadSaved(), stale: null, err: null, searched: null
   };
@@ -244,7 +244,7 @@
     var latest = meta.latest || {};
     var week = snap ? snap.week_start : (latest.week_start || "");
     var wk = snap && snap.week_start ? isoWeek(snap.week_start) : "";
-    if ($("issueDate")) $("issueDate").textContent = wk ? wk + " · " + week + " 주간" : "주간";
+    if ($("issueDate")) $("issueDate").textContent = wk ? wk + " · " + week + "" : "";
     if ($("footWeek")) $("footWeek").textContent = week || "—";
     var method = (snap && snap.citations && snap.citations.meta && snap.citations.meta.methodology_version) || meta.methodology_version || "";
     var qn = snap && snap.questions && snap.questions.total != null ? snap.questions.total : (snap && snap.questions ? (snap.questions.questions || []).length : null);
@@ -272,7 +272,7 @@
     var hasData = !!(snap.citations && (snap.citations.domains || []).length);
     if (!hasData || !total) { root.innerHTML = emptyHTML(name, week); return; }
 
-    root.innerHTML = heroHTML(snap, name, week, total) + savedHTML() + labHTML() + gramHTML(total) + questionsHTML() + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
+    root.innerHTML = heroHTML(snap, name, week, total) + savedHTML() + '<div class="duo">' + labHTML() + questionsHTML() + '</div>' + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
     renderChrome();
   }
 
@@ -281,6 +281,12 @@
       + '<h2 class="cat-name">' + esc(name) + '</h2>'
       + '<p class="hero-lede">이 카테고리는 이번 주(' + esc(week) + ') 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.</p>'
       + '<p><a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com에서 이 카테고리 보기 ↗</a></p></section>';
+  }
+
+  function staleNote(week) {
+    var latest = BOOT && BOOT.meta && BOOT.meta.latest && BOOT.meta.latest.week_start;
+    if (!latest || !week || week === latest) return '';
+    return ' · 이 카테고리는 최신 주(' + esc(latest) + ')에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다';
   }
 
   function heroHTML(snap, name, week, total) {
@@ -302,7 +308,7 @@
       + '<div><dt>연도·최신</dt><dd>' + yearPct + '<span>%</span></dd></div>'
       + '<div><dt>이번 주 새 제목</dt><dd>' + (ni ? ni.added : '—') + '</dd></div>'
       + '</dl>'
-      + '<p class="hero-week">측정 주 <b>' + esc(week) + ' (일)</b>' + (prevWeek ? ' · 지난주 ' + esc(prevWeek) + ' 대비 새 제목 ' + (ni ? ni.added + '개 · 유지 ' + ni.kept + '개' : '—') : '') + '</p>'
+      + '<p class="hero-week">측정 주 <b>' + esc(week) + ' (일)</b>' + (prevWeek ? ' · 지난주 ' + esc(prevWeek) + ' 대비 새 제목 ' + (ni ? ni.added + '개 · 유지 ' + ni.kept + '개' : '—') : '') + staleNote(week) + '</p>'
       + (top ? '<p class="hero-top">가장 많이 인용된 제목 — “' + esc(top.title) + '” <cite>' + esc(top.domain) + ' · 인용 답변 ' + top.responses + '</cite></p>' : '')
       + '</section>';
   }
@@ -394,7 +400,8 @@
     var q = qrs.filter(function (x) { return x.slug === state.qslug; })[0] || qrs[0];
     var list = qTitleList(q);
     var empties = qEmptyModels(q);
-    var rows = list.map(function (t) {
+    var shown = state.qAll ? list : list.slice(0, 8);
+    var rows = shown.map(function (t) {
       return '<li>' + (t.url ? '<a href="' + esc(t.url) + '" target="_blank" rel="noopener nofollow">' + esc(t.title) + '</a>' : '<span class="t-title">' + esc(t.title) + '</span>')
         + '<span class="q-meta-line">' + esc(t.domain) + ' · 인용한 AI ' + t.models.length + '곳: ' + esc(t.models.map(mlabel).join(' · ')) + '</span></li>';
     }).join('');
@@ -405,6 +412,7 @@
       + '<h3 class="q-title">“' + esc(q.text) + '” <a class="cat-link" href="' + GRQ + '/q/' + esc(q.slug) + '" target="_blank" rel="noopener">GenRank.com 질문 페이지 ↗</a></h3>'
       + '<p class="q-sum">이 질문에서 6개 AI가 인용한 제목 <b>' + list.length + '개</b> · 측정 주 ' + esc((q.data && q.data.week_start) || state.snap.week_start) + ' · <a href="' + BASE + '/q/' + esc(q.slug) + '/">이 질문만 따로 열기 ↗</a></p>'
       + (list.length ? '<ul class="qlist">' + rows + '</ul>' : '<p class="q-note">이 질문의 답변은 아직 출처를 인용하지 않았습니다.</p>')
+      + (list.length > 8 ? '<p class="q-more"><button type="button" class="btn-line" data-act="qall">' + (state.qAll ? '접기' : '이 질문의 인용 제목 ' + list.length + '개 모두 보기') + '</button></p>' : '')
       + (empties.length ? '<p class="q-note">출처를 인용한 답변이 없는 AI — ' + esc(empties.map(mlabel).join(' · ')) + ' (인용 0개)</p>' : '')
       + '</section>';
   }
@@ -530,7 +538,7 @@
     if (!el) return;
 
     if (el.hasAttribute("data-cat")) { goCategory(el.getAttribute("data-cat")); return; }
-    if (el.hasAttribute("data-q")) { state.qslug = el.getAttribute("data-q"); render(); return; }
+    if (el.hasAttribute("data-q")) { state.qslug = el.getAttribute("data-q"); state.qAll = false; render(); return; }
     if (el.hasAttribute("data-filter")) { state.filter = el.getAttribute("data-filter"); var sec = $("titles"); if (sec) { var y = window.scrollY; render(); var s2 = $("titles"); if (s2) window.scrollTo(0, y); } else render(); return; }
 
     var act = el.getAttribute("data-act");
@@ -554,6 +562,7 @@
       state.ideas = buildIdeas();
       var box = $("ideas"); if (box) box.innerHTML = ideasHTML();
     }
+    else if (act === "qall") { state.qAll = !state.qAll; render(); }
     else if (act === "retry") { refresh(); }
   });
 
