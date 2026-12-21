@@ -287,7 +287,7 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 1) Cache API (엣지) 확인
   const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
-  const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket, { method: "GET" });
+  const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket + "&v=2", { method: "GET" });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -303,7 +303,7 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 2) KV 캐시
   const kv = env.AI_READS_KV;
-  const kvKey = `v1:cat:${weekBucket}:${key}`;
+  const kvKey = `v2:cat:${weekBucket}:${key}`;
   let entry = null;
   if (kv) {
     try {
@@ -389,6 +389,34 @@ async function handleCategory(key, request, env, ctx, url) {
     }
   }
 
+  // 4-2b) 최근 4주 추이용 과거 2주 (직전 주 이전) — urls=0 으로 가볍게 받아 둔다. 실패하면 추이만 생략.
+  let history = [];
+  const historyWeeks = (hasData && weeks.length > 2) ? weeks.slice(2, 4) : [];
+  if (historyWeeks.length) {
+    if (entry && entry.history_weeks === historyWeeks.join(",") && Array.isArray(entry.history) && entry.history.length) {
+      history = entry.history;
+    } else {
+      let allOk = true;
+      const acc = [];
+      for (const w of historyWeeks) {
+        const hRes = await upstream(
+          `/categories/${encodeURIComponent(key)}/citations?language=ko&limit=50&urls=0&week=${encodeURIComponent(w)}`,
+          env, undefined
+        );
+        if (hRes.kind === "ok") {
+          acc.push(trimCitations(hRes.data));
+        } else {
+          allOk = false;
+          break;
+        }
+      }
+      if (allOk) {
+        history = acc;
+        usedLive = true;
+      }
+    }
+  }
+
   // 4-3) questions (질문이 있는 카테고리만)
   let questions = entry && entry.questions_week === weekStart ? entry.questions : null;
   const needQuestions = knownQuestions === null ? true : knownQuestions > 0;
@@ -423,6 +451,7 @@ async function handleCategory(key, request, env, ctx, url) {
     weeks,
     citations,
     prev_citations: prevCitations,
+    history,
     questions,
   };
 
@@ -432,6 +461,8 @@ async function handleCategory(key, request, env, ctx, url) {
     prev_week: prevCitations ? prevWeek : null,
     citations,
     prev_citations: prevCitations,
+    history,
+    history_weeks: historyWeeks.join(","),
     questions,
     questions_week: weekStart,
     etags: newEtags,

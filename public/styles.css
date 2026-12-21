@@ -419,6 +419,49 @@ button { font-family: inherit; }
 .rc-delta { color: var(--ink); }
 .rc-more { margin: 7px 0 0; font-size: 11.5px; font-weight: 700; color: var(--accent); }
 
+/* ── 왼주 추이 (히어로 안) ── */
+.trend { margin-top: 12px; padding: 10px 10px 8px; border-radius: 12px; background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); }
+.trend-title { font-size: 11.5px; font-weight: 700; color: #d9f2ee; margin-bottom: 6px; }
+.trend-title .muted { color: #8fbdb7; font-weight: 500; font-size: 10.5px; }
+.trend-bars { display: flex; align-items: flex-end; gap: 6px; }
+.tbar { flex: 1 1 0; min-width: 0; text-align: center; }
+.tbar .tval { font-size: 12.5px; font-weight: 800; color: #fff; line-height: 1.2; }
+.tbar .tcol { height: 46px; display: flex; align-items: flex-end; justify-content: center; }
+.tbar .tcol i { display: block; width: 60%; max-width: 34px; border-radius: 5px 5px 2px 2px; background: rgba(255,255,255,0.28); }
+.tbar.now .tcol i { background: #7fe3c4; }
+.tbar .tweek { font-size: 10.5px; color: #b9dcd7; margin-top: 3px; }
+.tbar .tai { font-size: 10px; color: #9cc5c0; line-height: 1.3; }
+.trend .fine { color: #9cc5c0; margin-top: 6px; }
+
+/* ── 빈틈 태그·목표·TOP5 패턴 태그 ── */
+.dc-gap {
+  display: inline-block; font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: 6px;
+  vertical-align: 1px; white-space: nowrap;
+}
+.dc-gap.gap2 { background: #fde8e8; color: var(--danger); }
+.dc-gap.gapnew { background: var(--amber-soft); color: var(--amber); }
+.dc-goal { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.dc-goal-line { margin: 0 0 8px; font-size: 12px; line-height: 1.5; color: var(--ink); }
+.dc-goal-line b { font-weight: 800; }
+.dc-goal-tag {
+  display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-dark); margin-right: 4px;
+}
+.ptag {
+  display: inline-block; font-size: 10px; font-weight: 700; padding: 0 5px; border-radius: 5px;
+  background: var(--accent-soft); color: var(--accent-dark);
+}
+.rv-goal { background: rgba(255,255,255,0.55); border-radius: 8px; padding: 5px 8px; }
+.rc-goal { color: var(--accent-dark); }
+
+/* ── 수치 검증 접기 ── */
+.verify { margin-top: 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 0 12px; }
+.verify summary { padding: 11px 0; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.verify ul { margin: 0 0 6px; padding-left: 16px; }
+.verify li { font-size: 11.5px; line-height: 1.55; color: var(--muted); margin-bottom: 4px; overflow-wrap: anywhere; }
+.verify li b { color: var(--ink); }
+.verify .fine { margin: 0 0 10px; }
+
 @media (min-width: 420px) {
   .ai-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }

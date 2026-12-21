@@ -73,6 +73,7 @@
   var LS_SAVED = "aireads.saved.v1";
   var LS_CHANNEL = "aireads.channel.v1";
   var LS_CUSTOM = "aireads.custom.v1";
+  var LS_GOALS = "aireads.goals.v1";
 
   var state = {
     categories: [],
@@ -93,6 +94,7 @@
     catalogLoaded: false,
     pendingHash: null,
     revisit: null,
+    goals: {},             // key -> 다음 글 목표 (로컬 저장)
     report: { loading: false, items: [], before: null }
   };
 
@@ -177,6 +179,14 @@
     try {
       state.customDomain = localStorage.getItem(LS_CUSTOM) || "";
     } catch (e) {}
+    try {
+      var g = JSON.parse(localStorage.getItem(LS_GOALS) || "{}");
+      if (g && typeof g === "object" && !Array.isArray(g)) state.goals = g;
+    } catch (e) { state.goals = {}; }
+  }
+
+  function persistGoals() {
+    try { localStorage.setItem(LS_GOALS, JSON.stringify(state.goals || {})); } catch (e) {}
   }
 
   function persistSaved() {
@@ -430,6 +440,8 @@
       row.classList.remove("hidden");
       var inp = $("customDomain");
       if (document.activeElement !== inp) inp.value = state.customDomain;
+      var applyBtn = $("customApply");
+      if (applyBtn) applyBtn.disabled = !String(inp.value || "").trim();
     } else {
       row.classList.add("hidden");
       if (err) err.classList.add("hidden");
@@ -447,10 +459,17 @@
 
   function applyCustomDomain() {
     var inp = $("customDomain");
-    var d = normalizeDomain(inp.value);
+    var raw = String(inp.value || "").trim();
     var err = $("customErr");
+    if (!raw) {
+      // 빈 칸이면 오류를 띄우지 않고 입력만 안내한다
+      if (err) err.classList.add("hidden");
+      inp.focus();
+      return;
+    }
+    var d = normalizeDomain(raw);
     if (!d) {
-      if (err) err.classList.remove("hidden");
+      if (err) { err.textContent = "도메인 형식으로 입력해 주세요. 예: myblog.com"; err.classList.remove("hidden"); }
       inp.focus();
       return;
     }
@@ -582,6 +601,107 @@
     return state.revisit && state.revisit.key === cat.key ? state.revisit : null;
   }
 
+  /* ───────── 최근 4주 추이 (이번 주 + 직전 주 + API history 과거 2주) ───────── */
+  function trendWeeks(data) {
+    var list = [];
+    var hist = data.history || [];
+    for (var i = hist.length - 1; i >= 0; i--) if (hist[i] && hist[i].week_start) list.push(hist[i]);
+    if (data.prev_citations && data.prev_citations.week_start) list.push(data.prev_citations);
+    if (data.citations && data.citations.week_start) list.push(data.citations);
+    var seen = {};
+    return list.filter(function (c) {
+      var w = c.week_start; if (!w || seen[w]) return false; seen[w] = true; return true;
+    }).sort(function (a, b) { return String(a.week_start).localeCompare(String(b.week_start)); });
+  }
+
+  function renderTrend(data) {
+    var weeks = trendWeeks(data);
+    if (weeks.length < 2) return "";
+    var rows = weeks.map(function (c) {
+      var st = channelStatus(c);
+      return { week: c.week_start, ai: st.aiCount, resp: st.respTotal };
+    });
+    var maxResp = Math.max.apply(null, [1].concat(rows.map(function (r) { return r.resp; })));
+    var out = '<div class="trend" aria-label="최근 ' + rows.length + '주 내 채널 인용 추이">' +
+      '<div class="trend-title">최근 ' + rows.length + '주 · 내 채널 인용 추이 <span class="muted">(주별 인용 답변 수 · 인용 AI 수)</span></div><div class="trend-bars">';
+    rows.forEach(function (r, i) {
+      var last = i === rows.length - 1;
+      var h = Math.max(6, Math.round((r.resp / maxResp) * 44));
+      out += '<div class="tbar' + (last ? ' now' : '') + '">' +
+        '<div class="tval">' + r.resp + '</div>' +
+        '<div class="tcol"><i style="height:' + h + 'px"></i></div>' +
+        '<div class="tweek">' + esc(String(r.week).slice(5)) + '</div>' +
+        '<div class="tai">AI ' + r.ai + '/' + (state.models || []).length + '</div></div>';
+    });
+    out += '</div><p class="fine">고른 채널 도메인이 주별 citations에서 받은 인용 답변 합계와 인용한 AI 수(6곳 중)입니다. 최신 주는 이번 주 API 원시값, 과거 주는 직전 주(prev_citations)와 과거 주 citations(history)에서 계산했습니다. · 출처: GenRank.com</p></div>';
+    return out;
+  }
+
+  /* ───────── 다음 글 목표 (저장 → 다음 새 측정 주에 결과 확인) ───────── */
+  function goalFor(key) { return state.goals && state.goals[key] ? state.goals[key] : null; }
+
+  function goalActiveChannel(goal) {
+    var dom = state.channel === "custom" ? state.customDomain : channelMeta(state.channel).desc;
+    return !!goal && goal.channel === state.channel && goal.domain === dom;
+  }
+
+  function evalGoal(goal, data) {
+    if (!goal || !data || !data.citations) return null;
+    if (!goalActiveChannel(goal)) return null;
+    var st = channelStatus(data.citations);
+    var items = [];
+    var hit = 0;
+    (goal.targets || []).forEach(function (t) {
+      var now = 0;
+      st.perModel.forEach(function (x) { if (x.model_id === t.model_id) now = x.n; });
+      var before = (goal.baseModel && goal.baseModel[t.model_id]) || 0;
+      if (now > before) hit++;
+      items.push({ label: t.label, before: before, now: now, hit: now > before });
+    });
+    return { week: goal.week, hit: hit, total: items.length, items: items, pattern: goal.pattern || null, question: goal.question || null };
+  }
+
+  function goalEvalLine(ev) {
+    var hits = ev.items.map(function (it) {
+      return esc(it.label) + ' <b>' + it.before + '→' + it.now + '</b>' + (it.hit ? ' ✓' : '');
+    }).join(' · ');
+    return '목표 AI ' + ev.hit + '/' + ev.total + '곳에서 인용 — ' + hits;
+  }
+
+  function saveGoal() {
+    var cat = state.catByKey.get(state.currentKey);
+    if (!cat || !state.data || !state.data.citations) return;
+    var cit = state.data.citations;
+    var st = channelStatus(cit);
+    var active = st.active || [];
+    var missing = st.perModel.filter(function (x) {
+      return x.n === 0 && active.some(function (mo) { return mo.model_id === x.model_id; });
+    });
+    if (!missing.length) return;
+    var q = pickQuestion(state.data.questions || {});
+    var pats = patternCounts(collectCitedPages(cit));
+    var baseModel = {};
+    st.perModel.forEach(function (x) { baseModel[x.model_id] = x.n; });
+    state.goals[cat.key] = {
+      key: cat.key, name: cat.name,
+      week: state.data.week_start || cit.week_start || null,
+      channel: state.channel,
+      domain: state.channel === "custom" ? state.customDomain : channelMeta(state.channel).desc,
+      targets: missing.map(function (x) { return { model_id: x.model_id, label: x.label }; }),
+      question: q ? q.text : null,
+      pattern: pats[0] ? pats[0].label : null,
+      baseAi: st.aiCount, baseResp: st.respTotal, baseModel: baseModel
+    };
+    persistGoals();
+    rerenderCurrent();
+  }
+
+  function clearGoal() {
+    var key = state.currentKey;
+    if (state.goals && state.goals[key]) { delete state.goals[key]; persistGoals(); }
+    rerenderCurrent();
+  }
+
   /* ───────── 카테고리 불러오기 (스냅샷 즉시 → API 최신화) ───────── */
   function selectCategory(key, opts) {
     opts = opts || {};
@@ -649,6 +769,7 @@
       weeks: cit.weeks || [],
       citations: cit,
       prev_citations: s.prev_citations || null,
+      history: s.history || [],
       questions: qs
     };
   }
@@ -720,7 +841,8 @@
     var dom = function (x) { return (x || []).map(function (a) { return a.domain + ":" + (a.responses || 0); }).join(","); };
     var ans = function (x) { return (x || []).map(function (a) { return a.model_id + "=" + (a.answers || 0) + "/" + (a.cited_answers || 0); }).join(","); };
     var qs = (d.questions && d.questions.questions) || [];
-    return [d.week_start || "", d.prev_week_start || "", dom(c.domains), ans(c.answers), dom(p.domains), ans(p.answers), qs.length, (d.questions && d.questions.total) || 0].join("|");
+    var hist = (d.history || []).map(function (h) { return (h.week_start || "") + ":" + dom(h.domains); }).join(";");
+    return [d.week_start || "", d.prev_week_start || "", dom(c.domains), ans(c.answers), dom(p.domains), ans(p.answers), qs.length, (d.questions && d.questions.total) || 0, hist].join("|");
   }
 
   function refreshFromApi(key, token, cat) {
@@ -824,6 +946,7 @@
 
     var st = hasData ? channelStatus(cit) : null;
     var rv = hasData ? maybeRevisit(cat, data, weekStart) : null;
+    var goal = hasData ? goalFor(cat.key) : null;
 
     var html = "";
     html += '<div class="result-head">' +
@@ -850,14 +973,14 @@
         '<p>이 카테고리(하위 포함)는 이번 주 AI 답변에서 출처 인용이 확인되지 않았습니다. 다음 주 에디션에 다시 확인해 주세요.</p>' +
         '<p class="fine">인용 보장 아님 · 출처: GenRank.com</p></div>';
     } else {
-      html += renderRevisit(rv, st, cit, prev);
+      html += renderRevisit(rv, st, cit, prev, goal, data);
       html += '<div class="stat-row">' +
         '<div class="stat"><b>' + totalCited + ' / ' + totalAnswers + '</b><span>답변 중 출처 인용</span></div>' +
         '<div class="stat"><b>' + esc(qTotal) + '</b><span>질문 · 하위 포함</span></div>' +
         '<div class="stat"><b>' + ans.length + '곳</b><span>모델별 최대 ' + maxAsked + '답변</span></div>' +
         '</div>';
       html += renderChannelHero(data, cit, prev, prevWeek, qs, qTotal, st);
-      html += renderDesignCard(data, cit, prev, qs, qTotal, st);
+      html += renderDesignCard(cat, data, cit, prev, qs, qTotal, st, goal);
       html += renderAiCards(cit);
       html += renderTopPages(cit, prev);
       html += renderDiff(cit, prev, prevWeek);
@@ -871,6 +994,7 @@
       '<p><b>상위 50개 인용 도메인 목록 기준</b> — 목록에 없다고 해서 인용되지 않았다는 뜻은 아닙니다.</p>' +
       '<p><b>질문 단위 수치는 방향성</b> 참고용이며, 모델별 답변 수(최대 4개)가 적은 주에는 흔들릴 수 있습니다.</p>' +
       '</div>';
+    if (hasData) html += renderVerify(data, cit, prev, st);
 
     $("stateBox").innerHTML = "";
     var box = $("result");
@@ -885,7 +1009,7 @@
   }
 
   /* ── 재방문 변동 스트립 ── */
-  function renderRevisit(rv, st, cit, prev) {
+  function renderRevisit(rv, st, cit, prev, goal, data) {
     if (!rv) return "";
     var d = diffCounts(cit, prev);
     var curChannel = state.channel === rv.channel && (state.channel !== "custom" || state.customDomain === rv.domain);
@@ -908,6 +1032,10 @@
       out += '<p class="rv-line">저장한 뒤 처음 맞는 새 측정 주입니다 — 이번 주(' + esc(rv.toWeek) + ') 결과를 기준으로 다시 확인을 시작합니다.</p>';
     }
     if (d) out += '<p class="rv-line">이번 주 새로 진입 <b>' + d.newN + '곳</b> · 상위 50곳 밖으로 이탈 <b>' + d.goneN + '곳</b> — 목록은 아래 “지난주와 달라진 점”</p>';
+    if (goal && goal.week && rv.toWeek && goal.week < rv.toWeek) {
+      var ev = evalGoal(goal, data);
+      if (ev) out += '<p class="rv-line rv-goal"><b>지난주 다음 글 목표(' + esc(goal.week) + ') 결과</b> — ' + goalEvalLine(ev) + '</p>';
+    }
     out += '<p class="rv-fine">이번 주를 확인한 것으로 기록했습니다. 다음 새 측정 주(월요일 갱신)에 다시 변동을 알려 드립니다.</p></div>';
     return out;
   }
@@ -934,6 +1062,7 @@
       return head +
         '<div class="hero-empty"><b>이번 주 상위 50개 인용 도메인 목록에 없음</b>' +
         '<p>' + esc(desc.dom) + ' 은(는) 이 카테고리의 이번 주 상위 50개 인용 도메인에 없습니다. 목록 밖 도메인이 인용되지 않았다는 뜻은 아니며, 인용을 보장하지 않습니다.</p></div>' +
+        renderTrend(data) +
         renderHintLine(st, qs, qTotal, false) +
         '<p class="fine">기준: 이번 주 상위 50개 인용 도메인 · 출처: GenRank.com · 인용 보장 아님</p></section>';
     }
@@ -970,8 +1099,8 @@
       }).join("") + '</div>';
     }
 
-    out += '<h4>이 채널에서 실제로 인용된 글' + (topPages.length ? ' (최대 5개)' : '') + '</h4>';
-    if (topPages.length) {
+    out += renderTrend(data);
+    out += '<h4>이 채널에서 실제로 인용된 글' + (topPages.length ? ' (최대 5개)' : '') + '</h4>';    if (topPages.length) {
       out += '<div class="pages">' + topPages.map(function (p) {
         var isNew = prevExists && !prevUrls.has(p.url);
         return '<a class="page" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer">' +
@@ -1072,11 +1201,21 @@
   }
 
   /* ── 다음 글 설계 카드 (빈틈 Gap 설계) ── */
-  function renderDesignCard(data, cit, prev, qs, qTotal, st) {
+  function renderDesignCard(cat, data, cit, prev, qs, qTotal, st, goal) {
     var active = st.active || [];
     var missing = st.perModel.filter(function (x) {
       return x.n === 0 && active.some(function (mo) { return mo.model_id === x.model_id; });
     });
+    var prevSt = prev ? channelStatus(prev) : null;
+    var prevById = {};
+    if (prevSt) prevSt.perModel.forEach(function (x) { prevById[x.model_id] = x.n; });
+    var entered = [];
+    if (prevSt) {
+      st.perModel.forEach(function (x) {
+        var pn = prevById[x.model_id] || 0;
+        if (x.n > 0 && pn === 0 && modelAnswers(cit, x.model_id) > 0 && modelAnswers(prev, x.model_id) > 0) entered.push(x.label);
+      });
+    }
     var allPages = collectCitedPages(cit);
     var pats = patternCounts(allPages);
     var q = pickQuestion(qs);
@@ -1098,14 +1237,22 @@
         var domStr = g.topDomains.length
           ? g.topDomains.map(function (d) { return esc(d.domain) + ' <b>' + d.responses + '</b>'; }).join(' · ')
           : '—';
-        var pats = g.patterns.slice(0, 3).map(function (p) { return esc(p.label) + ' <b>' + p.n + '</b>'; }).join(' · ');
+        var pats2 = g.patterns.slice(0, 3).map(function (p) { return esc(p.label) + ' <b>' + p.n + '</b>'; }).join(' · ');
+        var gapTag = '';
+        if (prevSt && modelAnswers(prev, x.model_id) > 0) {
+          var prevN = prevById[x.model_id] || 0;
+          gapTag = prevN === 0
+            ? ' <span class="dc-gap gap2">2주 연속 빈틈</span>'
+            : ' <span class="dc-gap gapnew">이번 주 새로 빠짐 (지난주 ' + prevN + ')</span>';
+        }
         return '<div class="dc-ai">' +
-          '<div class="dc-ai-head"><span class="dc-ai-name">' + esc(x.label) + '</span>' +
+          '<div class="dc-ai-head"><span class="dc-ai-name">' + esc(x.label) + '</span>' + gapTag +
           '<span class="dc-ai-meta">주로 읽은 유형("그 외" 제외) ' + typeStr + ' · 인용 상위 ' + domStr + '</span></div>' +
           (g.topPage ? '<div class="dc-ai-pats">대표 인용 제목 “' + esc(cleanText(g.topPage.title)) + '” <span class="muted">(' + esc(g.topPage.domain) + ' · 인용 답변 ' + g.topPage.responses + '개)</span></div>' : '') +
-          (pats ? '<div class="dc-ai-pats">이 AI가 인용한 도메인 페이지 ' + g.pages.length + '개 제목 패턴: ' + pats + '</div>' : '') +
+          (pats2 ? '<div class="dc-ai-pats">이 AI가 인용한 도메인 페이지 ' + g.pages.length + '개 제목 패턴: ' + pats2 + '</div>' : '') +
           '</div>';
       }).join("") + '</div>';
+      if (entered.length) out += '<p class="fine">지난주에는 없었는데 이번 주 새로 인용한 AI: <b>' + esc(entered.join('·')) + '</b></p>';
     }
     out += '</div>';
 
@@ -1156,6 +1303,27 @@
       plan = '이번 주 인용 상위 제목 패턴을 참고해 다음 글을 이어가 보세요.';
     }
     out += '<div class="dc-plan"><span class="dc-plan-tag">다음 글 제안</span><p>' + plan + '</p></div>';
+
+    // ④ 다음 글 목표 (저장 → 다음 새 측정 주에 결과 확인)
+    var weekNow = data.week_start || cit.week_start || null;
+    out += '<div class="dc-goal">';
+    if (goal && goal.week && weekNow && goal.week < weekNow) {
+      var ev = evalGoal(goal, data);
+      if (ev) out += '<p class="dc-goal-line"><span class="dc-goal-tag">지난주 목표 결과</span>' + esc(goal.week) + ' 저장 · ' + goalEvalLine(ev) + '</p>';
+      else out += '<p class="dc-goal-line"><span class="dc-goal-tag">지난주 목표</span>' + esc(goal.week) + ' 저장 · 채널이 바뀐 뒤라 결과를 비교하지 않았습니다.</p>';
+      if (missing.length) out += '<button type="button" class="btn small" data-action="goal">이번 주 설계로 목표 다시 저장</button> ';
+      out += '<button type="button" class="btn secondary small" data-action="goal-clear">목표 해제</button>';
+    } else if (goal && goal.week === weekNow) {
+      out += '<p class="dc-goal-line"><span class="dc-goal-tag">목표 저장됨</span>' + esc(goal.week) + ' 목표 — ' +
+        esc((goal.targets || []).map(function (t) { return t.label; }).join(' · ')) +
+        (goal.question ? ' · 질문 “' + esc(goal.question) + '”' : '') + (goal.pattern ? ' · ' + esc(goal.pattern) + '형' : '') +
+        '. 다음 새 측정 주에 이 AI들이 내 채널을 인용했는지 결과를 알려 드립니다.</p>' +
+        '<button type="button" class="btn secondary small" data-action="goal-clear">목표 해제</button>';
+    } else if (missing.length) {
+      out += '<button type="button" class="btn small" data-action="goal">이 설계를 다음 글 목표로 저장</button>' +
+        '<p class="fine">저장하면 다음 새 측정 주에 이 AI들이 내 채널을 인용했는지 재방문 변동과 ★ 내 채널 리포트에서 결과를 알려 드립니다.</p>';
+    }
+    out += '</div>';
     out += '<p class="fine">제목 패턴은 상위 50개 인용 도메인에 표시된 인용 페이지 제목을 키워드로 단순 집계한 수입니다(한 제목이 여러 패턴에 해당할 수 있음). ‘주로 읽은 유형’은 이번 주 그 AI 답변 중 해당 유형 출처를 인용한 답변 수(분모 = 그 AI의 답변 수). 제안은 인용을 보장하지 않습니다. · 출처: GenRank.com</p></section>';
     return out;
   }
@@ -1230,16 +1398,19 @@
     var prevUrls = new Set();
     if (prev) (prev.domains || []).forEach(function (d) { (d.urls || []).forEach(function (u) { prevUrls.add(u.url); }); });
 
-    var out = '<section class="card" aria-label="이번 주 인용 글 TOP 5"><h3>이번 주 AI가 실제로 인용한 글 TOP 5</h3>';
+    var out = '<section class="card" aria-label="이번 주 인용 글 TOP 5"><h3>다음 글 참고 사례 — 이번 주 가장 많이 인용된 글 5개</h3>' +
+      '<p class="fine" style="margin:0 0 8px">이번 주 AI가 실제로 인용한 글 TOP 5입니다. 제목 옆 표시는 ‘다음 글 설계’와 같은 제목 키워드 패턴입니다.</p>';
     if (!pages.length) {
       out += '<p class="diff-empty">이번 주 인용 페이지(제목·URL) 목록이 비어 있습니다.</p></section>';
       return out;
     }
     out += '<ol class="page-list">' + pages.map(function (p, i) {
       var isNew = !!prev && !prevUrls.has(p.url);
+      var patLabels = TITLE_PATTERNS.filter(function (pt) { return pt.re.test(p.title); }).slice(0, 2).map(function (pt) { return pt.label; });
       return '<li><span class="rank">' + (i + 1) + '</span><div style="min-width:0">' +
         '<a class="pt" href="' + esc(safeUrl(p.url)) + '" target="_blank" rel="noopener noreferrer"><span class="ttl">' + esc(cleanText(p.title)) + (isNew ? ' <span class="badge-new">신규</span>' : '') + '</span></a>' +
-        '<div class="pmeta">' + esc(p.domain) + ' · ' + esc(TYPE_LABELS[p.type] || p.type || "기타") + ' · <b>인용 답변 ' + p.responses + '개</b></div></div></li>';
+        '<div class="pmeta">' + esc(p.domain) + ' · ' + esc(TYPE_LABELS[p.type] || p.type || "기타") + ' · <b>인용 답변 ' + p.responses + '개</b>' +
+        (patLabels.length ? ' · <span class="ptag">' + esc(patLabels.join('·')) + '</span>' : '') + '</div></div></li>';
     }).join("") + '</ol>' +
       '<p class="fine">도메인마다 가장 많이 인용된 페이지(최대 10개) 중 인용 답변 수 상위 5개 · ' + (prev ? '“신규”는 지난주(' + esc(prev.week_start || "") + ') 상위 목록에 없던 페이지' : '지난주 비교 데이터 없음') + ' · 출처: GenRank.com</p></section>';
     return out;
@@ -1325,6 +1496,43 @@
 
     out += '<p class="fine">지난주(' + esc(prevWeek || prev.week_start || "") + ') 상위 50개 도메인 목록과 비교했습니다. 목록 밖 페이지는 “신규”로 보일 수 있습니다. · 출처: GenRank.com</p></section>';
     return out;
+  }
+
+  /* ── 화면 수치의 API 원시값 (검증용 접기) ── */
+  function renderVerify(data, cit, prev, st) {
+    var ans = cit.answers || [];
+    var rows = [];
+    rows.push(['답변 중 출처 인용', 'citations.answers[].cited_answers 합계 ' + sum(ans.map(function (a) { return a.cited_answers; })) + ' / answers 합계 ' + sum(ans.map(function (a) { return a.answers; }))]);
+    rows.push(['AI별 답변·출처 인용', ans.map(function (a) {
+      var mo = (state.models || []).filter(function (m) { return m.model_id === a.model_id; })[0];
+      return (mo ? mo.label : a.model_id) + ' ' + (a.cited_answers || 0) + '/' + (a.answers || 0);
+    }).join(' · ')]);
+    if (st && st.matched.length) {
+      rows.push(['내 채널 도메인 원시값', st.matched.map(function (d) {
+        var bm = (d.by_model || []).filter(function (b) { return (b.responses || 0) > 0; }).map(function (b) {
+          var mo = (state.models || []).filter(function (m) { return m.model_id === b.model_id; })[0];
+          return (mo ? mo.label : b.model_id) + ' ' + b.responses;
+        }).join(' · ');
+        return d.domain + ': responses ' + d.responses + ', questions ' + d.questions + ', by_model(' + bm + ')';
+      }).join(' / ')]);
+    } else {
+      rows.push(['내 채널', '이번 주 상위 50개 인용 도메인에 없음']);
+    }
+    if (prev) {
+      var d = diffCounts(cit, prev);
+      rows.push(['지난주 비교', '직전 주 ' + (data.prev_week_start || '') + ' 도메인 ' + (prev.domains || []).length + '곳 vs 이번 주 ' + (cit.domains || []).length + '곳 → 신규 진입 ' + (d ? d.newN : 0) + '곳 · 이탈 ' + (d ? d.goneN : 0) + '곳']);
+    }
+    var pages = collectCitedPages(cit);
+    var pats = patternCounts(pages);
+    rows.push(['제목 패턴', '제목 있는 인용 페이지 ' + pages.length + '개 — ' + pats.slice(0, 5).map(function (p) { return p.label + ' ' + p.n; }).join(' · ')]);
+    var tw = trendWeeks(data);
+    if (tw.length > 1) {
+      rows.push(['최근 ' + tw.length + '주 추이', tw.map(function (c) { var s = channelStatus(c); return c.week_start + ' AI ' + s.aiCount + '곳 · 답변 ' + s.respTotal + '개'; }).join(' → ')]);
+    }
+    var html = '<details class="verify"><summary>화면 수치의 API 원시값 보기 (검증용)</summary><ul>';
+    rows.forEach(function (r) { html += '<li><b>' + esc(r[0]) + '</b> — ' + esc(r[1]) + '</li>'; });
+    html += '</ul><p class="fine">모든 값은 이 카테고리의 GenRank API v2 응답(JSON)에서 그대로 읽어 표시했습니다. · 출처: GenRank.com</p></details>';
+    return html;
   }
 
   /* ── 질문 목록 ── */
@@ -1518,6 +1726,13 @@
       out += '<p class="rc-line">지난주 대비: ' + bits.join(' · ') +
         (row.newDomains !== null ? ' · 도메인 진입 <b>' + row.newDomains + '</b> / 이탈 <b>' + row.goneDomains + '</b>' : '') + '</p>';
     }
+    var goal = goalFor(it.key);
+    if (goal && goal.week && row.week && goal.week < row.week) {
+      var ev = evalGoal(goal, it.bundle);
+      if (ev) out += '<p class="rc-line rc-goal">다음 글 목표(' + esc(goal.week) + ') ' + esc((goal.targets || []).map(function (t) { return t.label; }).join('·')) + ' → ' + ev.hit + '/' + ev.total + '곳 인용' + (ev.hit ? ' ✓' : '') + '</p>';
+    } else if (goal && goal.week === row.week) {
+      out += '<p class="rc-line rc-goal">다음 글 목표(' + esc(goal.week) + ') ' + esc((goal.targets || []).map(function (t) { return t.label; }).join('·')) + ' 저장됨 — 다음 새 측정 주에 결과를 알려 드립니다</p>';
+    }
     out += '<p class="rc-more">진단 열기 →</p></button>';
     return out;
   }
@@ -1644,6 +1859,8 @@
       if (action) {
         var act = action.getAttribute("data-action");
         if (act === "save") toggleSave();
+        if (act === "goal") saveGoal();
+        if (act === "goal-clear") clearGoal();
         if (act === "more-q") {
           state.qExpanded = !state.qExpanded;
           rerenderCurrent();
@@ -1662,6 +1879,8 @@
     $("customDomain").addEventListener("input", function () {
       var err = $("customErr");
       if (err) err.classList.add("hidden");
+      var btn = $("customApply");
+      if (btn) btn.disabled = !String($("customDomain").value || "").trim();
     });
     window.addEventListener("hashchange", function () {
       var k = decodeURIComponent((location.hash || "").replace(/^#/, ""));
