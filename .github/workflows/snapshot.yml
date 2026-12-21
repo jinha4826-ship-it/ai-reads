@@ -1,0 +1,35 @@
+name: weekly-genrank-snapshot
+
+# GenRank.com 한국어 지수는 일요일 00:00 KST에 시작해 01:30 KST 무렵 발행된다.
+# 일요일은 API 한도가 낮으므로(분당 10건·하루 100건) 월요일 오전에 내려받는다.
+on:
+  schedule:
+    - cron: "10 0 * * 1"   # 매주 월요일 09:10 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch weekly snapshot from GenRank API v2
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python3 scripts/snapshot.py
+      - name: Commit updated snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "data: weekly GenRank snapshot $(date -u +%Y-%m-%d)"
+            git push
+          fi
