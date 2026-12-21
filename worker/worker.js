@@ -408,7 +408,8 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 4-2b) 최근 4주 추이용 과거 2주 (직전 주 이전) — urls=0 으로 가볍게 받아 둔다. 실패하면 추이만 생략.
   let history = [];
-  const historyWeeks = (hasData && weeks.length > 2) ? weeks.slice(2, 4) : [];
+  // 「AI가 인용한 제목」은 직전 주(prev_citations)만 비교에 쓴다 — 과거 2주 history 호출은 생략해 새 카테고리 조회를 가볍게.
+  const historyWeeks = [];
   if (historyWeeks.length) {
     if (entry && entry.history_weeks === historyWeeks.join(",") && Array.isArray(entry.history) && entry.history.length) {
       history = entry.history;
@@ -458,11 +459,11 @@ async function handleCategory(key, request, env, ctx, url) {
     questions = { total: knownQuestions === null ? 0 : knownQuestions, questions: [] };
   }
 
-  // 4-4) 공략 질문별 AI 인용 (질문 결과) — 활성 질문 최대 3개. 실패해도 핵심 흐름은 계속.
+  // 4-4) 질문별 인용 제목 (질문 결과) — 활성 질문 최대 4개. 실패해도 핵심 흐름은 계속.
   let questionResults = [];
   let qresSlugs = "";
   const qList = questions.questions || [];
-  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 6).map((q) => q.slug);
+  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 4).map((q) => q.slug);
   if (qSlugs.length) {
     qresSlugs = qSlugs.join(",");
     if (entry && entry.qres_slugs === qresSlugs && Array.isArray(entry.question_results) && entry.question_results.length) {
