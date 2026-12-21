@@ -26,7 +26,8 @@ BASE = "https://api.cloudflare.com/client/v4"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PUBLIC = os.path.join(ROOT, "public")
 WORKER = os.path.join(ROOT, "worker", "worker.js")
-ROUTES = {"version": 1, "include": ["/api/*"], "exclude": []}
+with open(os.path.join(ROOT, "worker", "routes.json"), encoding="utf-8") as _rf:
+    ROUTES = json.load(_rf)
 
 TOKEN = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
 ACCOUNT = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
