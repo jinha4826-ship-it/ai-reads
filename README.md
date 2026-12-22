@@ -1,234 +1,199 @@
-# AI가 읽는 곳 — 빈틈 AI를 찾아 다음 글을 설계하고, 다음 주에 확인
+# AI가 인용한 제목 — 이번 주 6개 AI가 실제로 인용한 글 제목에서 문법을 뽑아, 내 글 제목 3안을 짓는 작명소
 
-1인 창작자(블로그·유튜브·뉴스레터·인스타그램·브런치·티스토리·내 홈페이지에 글을 쓰는 사람)가 매주 월요일 다음 글을 정하기 전에 하던 일을 떠올려 보면 — ① 6개 AI(ChatGPT · 네이버 AI 브리핑 · Claude · Gemini · 구글 AI 개요 · 네이버 AI탭)에 같은 질문을 하나씩 물어보고, ② 답변에 링크된 글을 하나씩 열어 내 채널이 몇 번·어느 AI에서 나왔는지 세고, ③ 지난주와 비교하려고 캡처를 뒤지고, ④ 인기 글 제목을 눈으로 훑어 다음 글 제목을 고민합니다. 「AI가 읽는 곳」은 이 네 가지를 한 화면으로 줄여, **내 채널이 이번 주 어느 AI·어떤 질문에서 비어 있는지(빈틈 Gap)**를 찾고 **그 빈틈을 겨냥할 다음 글(타깃 AI · 공략 질문 · 인용 제목 패턴)**을 정리한 뒤 **다음 주에 그 AI가 내 채널을 인용했는지 결과까지** 확인하는 주간 글쓰기 플랜 도구입니다. 375px 모바일 기준이며, 첫 화면은 **로딩 화면 없이 첫 페인트부터 이번 주 실측 결과와 '이번 주 글쓰기 플랜' 카드**가 그려집니다.
+**여섯 AI(ChatGPT · 네이버 AI 브리핑 · Claude · Gemini · 구글 AI 개요 · 네이버 AI탭)가 같은 질문에 답할 때 실제로 인용한 페이지의 ‘제목’만 모아, 그 제목들이 쓰는 문법(추천·TOP · 최신·연도 · 비교·차이 · 후기·실사용 · 가이드·정리 · 가격·무료 · 질문형 · 숫자)을 세고, 내 주제어로 내 글 제목 3안을 지어 주는 모바일 우선 웹앱**입니다. 375px 휴대폰과 1280px 데스크톱 모두에서 같은 지면이 깔끔하게 열리며, 첫 화면은 로딩 없이 이번 주 실측 수치와 제목 3안이 바로 그려집니다.
 
 - 배포 주소: <https://ai-reads.pages.dev>
-- 데이터 출처: **GenRank.com** 한국어 주간 지수 API v2 (<https://www.genrank.com/api/v2/docs.md>)
-- 측정 주: GenRank.com 한국어 지수는 일요일 00:00 KST에 시작해 01:30 KST 무렵 발행됩니다. 앱의 정적 스냅샷(`bootstrap.js`·`snapshots/*`·`meta.json`)은 매주 월요일 09:10 KST GitHub Actions가 갱신합니다.
-- 정적 프리렌더: `public/index.html`은 기본 카테고리(`software-social-dating`)의 첫 화면(글쓰기 플랜·내 채널 카드·수치·다음 글 설계)을 **HTML에 미리 채워 둡니다**(`scripts/prerender.py`). JavaScript를 실행하지 않는 크롤러·미리보기에서도 같은 내용이 보이고, 브라우저에서는 `app.js`가 같은 내용으로 다시 그린 뒤 `/api/category/...`로 최신화합니다.
+- 데이터 출처: **GenRank.com** 한국어 주간 지수 API v2 (<https://www.genrank.com/api/v2/docs.md>) · 측정 주 2026-12-20 (일) · 방법론 v7.2
+- 주소: `/` 첫 화면 · `/c/{category-key}/` 카테고리 주소 622개 · `/q/{question-slug}/` 질문 주소 39개 · `/sitemap.xml` · `/robots.txt`
+- 정적 프리렌더: `public/index.html`에 기본 카테고리(데이팅 앱)의 첫 화면(수치·제목 3안·문법·질문별 인용 제목·전체 목록)이 HTML로 미리 들어 있습니다(`scripts/prerender.py`). JavaScript를 실행하지 않는 크롤러·미리보기에서도 같은 내용이 보이고, 브라우저에서는 `app.js`가 같은 내용으로 다시 그린 뒤 `/api/category/{key}`로 최신화합니다.
 
-### 기존에 하던 일 → 이 앱이 줄이는 수고 (2026-12-20 측정 주 · 데이팅 앱 기준)
+![첫 화면 (배포본 · 375px 모바일)](docs/mobile-first.png)
 
-| 매주 월요일 하던 일 | 직접 하면 확인해야 하는 양 | 이 앱 화면에서 |
-|---|---|---|
-| 6개 AI에 같은 질문을 각각 물어보기 | 질문 6개 × AI 6곳 = 답변 36개 | "답변 중 출처 인용 33 / 36" 한 줄 |
-| 답변 속 링크를 열어 내 채널이 몇 번 나왔는지 세기 | 상위 50개 인용 도메인 · 제목 있는 인용 페이지 77개 | 내 채널 카드: 인용한 AI 3/6 · 인용 답변 12개 · 실제 인용 글 5개 |
-| 어느 AI가 나를 빼먹었는지 찾기 | 질문 3개 × AI 6곳 = 18칸 대조 | 이번 주 글쓰기 플랜: "이 질문에서 내 채널 누락 4/6곳 — ChatGPT·Claude·Gemini·구글 AI 개요" |
-| 다음 글 주제·제목 정하기 | 인기 글 제목 77개를 눈으로 훑기 | 제목 패턴 7종 집계(추천·TOP 31%, 최신·연도 29% …) + 대표 인용 제목 + 다음 글 제안 1줄 |
-| 다음 주에 효과 확인 | 지난주 캡처·메모와 대조 | ☆ 저장 → 새 측정 주 배지 → 재방문 변동 스트립 → **다음 글 목표 결과**(ChatGPT 0→1 ✓ …) |
+## 누가, 언제, 왜 여나
 
-## 독립 대조: GenRank.com 공개 페이지
+- **쓰는 사람**: 블로그·브런치·티스토리에 글을 쓰는 1인 크리에이터.
+- **여는 순간**: 글을 다 쓰고 **제목 칸 앞에서 멈춘 밤**. “AI 검색에까지 읽히려면 제목을 어떻게 지어야 하지?” — 이번 주 AI가 실제로 인용한 글 제목이 어떤 문법을 쓰는지 30초 안에 보고, 내 주제어로 제목 3안을 받아 하나를 복사합니다.
+- **다시 찾아올 이유**: GenRank.com 한국어 지수는 매주 일요일 00:00 KST에 시작해 01:30 KST 무렵 새 측정 주가 나옵니다. 주마다 인용 제목의 문법 개수가 바뀌므로(이번 주 데이팅 앱: 77개 중 47개가 지난주에 없던 새 제목), 저장해 둔 제목의 문법이 지금 몇 개인지 확인하러 옵니다. 새 측정 주가 오면 상단에 **새 측정 주 도착** 배지와 “저장할 때 → 지금” 문법 개수가 붙습니다.
 
-화면의 수치가 같은 주 원자료와 맞는지는 GenRank.com의 공개 페이지에서 누구나 바로 대조할 수 있습니다. 앱의 카테고리 제목 옆 **「GenRank.com 공개 페이지↗」**, 공략 질문·질문 목록의 **↗** 링크가 해당 페이지로 연결됩니다.
+## 30초 사용법
 
-| 화면의 표시 | 공개 페이지에서 대조 |
+1. **카테고리 고르기** — 대표 칩 6개(데이팅 앱 · 가전 렌탈 · 카페 및 베이커리 · 학습 및 스킬 개발 · 베이비 스킨케어 및 목욕용품 · 외식 프랜차이즈) 또는 622개 카테고리 검색(예: `카페`, `은행`).
+2. **주제어 넣기** — 입력칸에 내 글의 주제어를 적으면(기본값은 카테고리 이름) **제목 3안**이 바로 바뀝니다. `다른 3안`을 누르면 다음 문법 조합으로 넘어갑니다.
+3. **제목 3안마다** — 이 제목이 쓰는 문법과 이번 주 인용 제목에서의 개수(예: `추천·TOP 26개 34%`), **실제 인용 예**(정말 AI에게 인용된 제목·도메인·인용 답변 수)가 붙습니다. `제목 복사` · `발행 캘린더 (.ics)` · `제목 저장`.
+4. **질문별로 보기** — 질문 칩(예: “가장 좋은 데이팅 앱은?”)을 고르면 그 질문에서 6개 AI가 인용한 제목만 보여 줍니다(인용한 AI·출처 없는 AI 포함).
+5. **인용 제목 전체** — 이번 주 6개 AI가 실제로 인용한 글 제목 77개를 문법별로 걸러 보고, 제목을 누르면 원문이 열립니다.
+
+![제목 3안 (배포본 · 375px)](docs/mobile-ideas.png)
+
+## 이번 주 발견 (2026-12-20 측정 주 · 데이팅 앱 · GenRank.com API v2 실응답)
+
+| 발견 | 근거 (원시값) |
 |---|---|
-| 측정 주 2026-12-20 (일) · 방법론 v7.2 · 질문 6개 | <https://www.genrank.com/ko-kr/c/software-social-dating> — 「에디션 2026년 12월 20일 · 주차 2026-52 · 방법론 v7.2 · 질문 6개의 점수를 합산한 지수」 |
-| 공략 질문 “가장 좋은 데이팅 앱은?” 에서 내 채널(blog.naver.com) 인용: 네이버 AI 브리핑 ✓ · 네이버 AI탭 ✓ / ChatGPT ✗ · Claude ✗ · Gemini ✗ · 구글 AI 개요 ✗ | <https://www.genrank.com/ko-kr/q/dating-apps-ko> — 「이 질문의 답변이 인용한 출처」 표의 `blog.naver.com` 행: **AI 2곳: 네이버 AI 브리핑, 네이버 AI탭** (ChatGPT·Claude·Gemini·구글 AI 개요의 출처 목록에는 없음) |
-| 질문별 ChatGPT 인용 출처 4개: appbrain.com · sensortower.com · apps.apple.com · similarweb.com | 같은 질문 페이지의 ChatGPT 출처 목록 「appbrain.com sensortower.com apps.apple.com similarweb.com」과 일치 |
+| 이번 주 6개 AI가 인용한 페이지 가운데 **제목이 있는 페이지가 77개** | `citations.domains[50].urls[]` 중 `title` 있는 항목 77개 (전체 URL 항목 87개) |
+| 그중 **38개(49%)에 숫자가** 들어 있다 | 제목 정규식 `\d` → 38/77. “30대 직장인 남자의 소개팅 어플 4종 솔직 후기…”, “2026 만남 어플 추천 TOP 10…” |
+| **22개(29%)에 연도·‘최신’** 이 들어 있다 | `20\d{2}|최신|올해|최근` → 22/77 |
+| 문법별: 추천·TOP 26(34%) · 최신·연도 22(29%) · 비교·차이 15(19%) · 후기·실사용 10(13%) · 가이드·정리 9(12%) · 질문형 8(10%) · 가격·무료 4(5%) | 한 제목이 여러 문법에 걸칠 수 있어 합계는 77보다 큼 |
+| **지난주에 없던 새 제목이 47개**, 지난주에 있던 제목 유지 30개 | 이번 주 `citations.domains[].urls[]` 77개 vs `prev_citations`(2026-12-13) 83개 비교 |
+| ‘가장 좋은 데이팅 앱은?’ 한 질문에서만 **6개 AI가 인용한 제목 23개** | `question_results[0].data.responses[].citations[]` 6개 모델 합집합 |
+| ‘30대가 많이 쓰는 소개팅 앱 뭐야?’에서 **네이버 AI탭은 출처를 하나도 인용하지 않음** | 그 질문 `responses[model=serpapi/naver-ai-mode].citations = 0` |
+| 가장 많이 인용된 제목: “스카이피플, 국내 최초 학교·직장 인증 소개팅 앱” | `skypeople.me` · `urls[].responses = 3` |
+| 다른 카테고리: 카페 및 베이커리 90개 제목(숫자 33% · 연도 16% · 새 제목 57) · 은행 및 뱅킹 88개(숫자 45% · 연도 24% · 새 제목 73) | 메인 칩·검색으로 바로 확인 |
 
-위 공개 페이지들은 JS 없이도 열리는 정적 페이지이며, 앱은 같은 주의 GenRank API v2 `citations`·`questions`·`/questions/{slug}/results`·`/runs` 응답만 사용합니다.
+**이 서비스가 아니면 알 수 없는 것**: AI에게 인용되는 글 제목은 “추천·TOP”보다 **숫자(49%)와 연도·최신(29%)** 이 훨씬 자주 쓰이며, 한국어 인용 제목의 3분의 1이 ‘2026’ 같은 연도를 박아 넣습니다. AI가 인용한 제목을 이렇게 세어 ‘내 제목 짓기’로 바꿔 주는 도구는 GenRank.com 데이터 없이는 만들 수 없습니다.
 
-## 스크린샷 (실제 배포본, 375px 모바일 · 2026-12-20 측정 주)
+![문법 (배포본 · 375px)](docs/mobile-grammar.png)
 
-![첫 화면과 이번 주 글쓰기 플랜](docs/mobile-preview.png)
+## 무엇을 하나 (화면 구성)
 
-① **첫 진입** — `/api/category/...` 응답을 기다리지 않고 `data/bootstrap.js`(`window.__AIREADS_BOOT__`)의 기본 카테고리(`software-social-dating`) 스냅샷을 동기 렌더해, 로딩 스켈레톤 없이 이번 주 실측 결과가 바로 보입니다. 표시 직후 백그라운드에서 `/api/category/...`로 최신화합니다.
-② **이번 주 글쓰기 플랜** — 첫 화면의 카드가 차별점을 먼저 보여 줍니다: ① 빈틈 AI(ChatGPT · Claude · Gemini, 2주 연속 빈틈 3곳) ② 공략 질문(“가장 좋은 데이팅 앱은?” — 이 질문에서 내 채널 누락 4/6곳) ③ 제목 패턴(추천·TOP 24개 31% …) → **「이 설계를 다음 글 목표로 저장」**과 **「글쓰기 브리프 복사」**(타깃 AI·공략 질문·제목 패턴·참고 인용 사례를 메모에 붙여넣는 텍스트). 그 아래에 답변 중 출처 인용 33/36, 내 채널 카드(3/6 · 12 · 6)와 최근 4주 추이·인용 글 5개·다음 글 힌트가 이어집니다.
+1. **01 이번 주 인용 제목** — 카테고리 이름 · 측정 주 · GenRank.com 카테고리 에디션 링크 · 큰 수치 4개(인용 제목 77 · 숫자 든 제목 49% · 연도·최신 29% · 이번 주 새 제목 47) · 가장 많이 인용된 제목. 최신 주에 인용이 없는 카테고리는 “이 카테고리는 최신 주(2026-12-20)에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다”를 함께 표시합니다.
+2. **02 내 제목 짓기(제목 3안)** — 주제어 입력 → 문법 상위 3개로 제목 3안. 카드마다 그 제목이 쓰는 문법과 개수·비율, **실제 인용 예**(원시 제목·도메인·인용 답변 수)를 붙입니다. `제목 복사`(클립보드) · `발행 캘린더 (.ics)`(내일 20:00 KST, 1시간, 1시간 전 알림 VEVENT) · `제목 저장`(localStorage).
+3. **03 이번 주 인용 제목의 문법** — 문법 8가지(7개 표현 + 숫자)를 개수·비율 막대·실제 인용 예와 함께. 화면의 정규식을 접지 않아 ‘원시값 보기’에서 그대로 확인할 수 있습니다.
+4. **04 질문별로 보기** — 질문 칩 6개(데이팅 앱). 고른 질문에서 6개 AI가 인용한 제목과 **인용한 AI 수·이름**, 출처를 인용하지 않은 AI 안내(네이버 AI탭 인용 0개 등). 인용 제목이 8개를 넘으면 `모두 보기`로 펼칩니다. 질문별 GenRank.com 페이지 링크와 `/q/{slug}/` 정적 주소.
+5. **05 인용 제목 전체** — 77개 목록. 문법 칩으로 거르고, 각 항목에 도메인·매체 유형(포털/디렉터리/커뮤니티…)·인용 답변 수·이 도메인을 인용한 AI 수·제목 문법 태그를 붙입니다. 제목을 누르면 원문 URL.
+6. **저장한 제목 후보** — 저장한 제목·카테고리·저장일·저장 당시 문법 개수. 같은 카테고리의 새 측정 주가 오면 **새 측정 주** 배지와 “저장할 때 → 지금” 변화(예: `최신·연도 22→25개`)를 표시합니다.
+7. **화면 수치의 API 원시값 보기** — 제목 77개·문법별 정규식과 개수·새 제목 비교·질문별 인용 항목 수·`citations.answers[]`의 answers/asked/cited를 실시간 계산해 그대로 보여 줍니다.
 
-![다음 글 설계](docs/mobile-design.png)
+![데스크톱 1280×720 (배포본)](docs/desktop-1280.png)
 
-③ **다음 글 설계(빈틈 상세)** — 내 채널이 비어 있는 AI별로 **2주 연속 빈틈 / 이번 주 새로 빠짐**을 구분하고, 그 AI가 주로 읽은 매체 유형·인용 상위 도메인·대표 인용 제목·제목 패턴을 보여 줍니다. ② 공략 질문은 질문마다 AI별 내 채널 인용(✓/✗)을 표시하고(누락이 가장 많은 질문이 '공략 질문'), ③ 인용 페이지 제목 패턴, ④ 다음 글 제안 1줄로 이어집니다. 이어지는 **「제목 패턴별 참고 인용 사례」**는 순위 목록 대신 패턴마다 인용 답변 수 최상위 글을 하나씩 보여 줍니다(예: 추천·TOP → brunch.co.kr “소개팅 어플 9종 사용 후기 및 추천”, 최신·연도 → some-in-univ.com “소개팅 어플 순위 2026, 앱 9종 유형별 비교”).
+## 함께 엮은 기능 (GenRank.com 데이터 밖의 것)
 
-![내 채널 리포트와 재방문 변동](docs/mobile-report.png)
+- **일정(캘린더)**: `발행 캘린더 (.ics)` — 고른 제목으로 내일 20:00 KST에 1시간짜리 ‘블로그 발행’ 일정을 만들고 1시간 전 알림(`VALARM`)을 넣습니다. Apple 캘린더·구글 캘린더에서 열립니다.
+- **기기 기능**: 클립보드 복사(`navigator.clipboard`, 막히면 textarea 대체), 브라우저 localStorage 저장(서버 계정 없음), 파일 내려받기(.ics).
+- **주소(공유)**: 카테고리마다 `/c/{key}/`, 질문마다 `/q/{slug}/` — 링크를 보내면 그 카테고리·질문 화면이 바로 열립니다.
+- **검색**: 622개 카테고리 이름·영문 이름 검색(부트에 포함) → 엔터 또는 클릭으로 이동.
+- **정적 생성**: `/c/` 622개 · `/q/` 39개 · `sitemap.xml` · `robots.txt` · 공유 그림 45장(1200×630 PNG, 카테고리·질문마다 제목·수치가 다른 그림).
 
-④ **★ 내 채널 리포트** — ★ 저장한 카테고리를 한 화면에서 비교합니다(인용 카테고리 수, 지난 확인 대비 변동 카테고리, 지난주 대비 새로 인용/빠진 AI, 카테고리별 변동 카드·다음 글 목표 결과).
-⑤ **새 측정 주 재방문** — 지난 확인 때와 이번 주의 내 채널 인용 AI·답변 수(16 → 12 ▼-4), 새로 진입/이탈 도메인(23 → 23), 그리고 **지난주 다음 글 목표(2026-12-13) 결과**를 보여 준 뒤 확인 기준을 이번 주로 갱신합니다.
+## GenRank.com 연결
 
-## 실행 흐름 (3분 · 매주 월요일 반복)
+- 데이터를 보여 주는 모든 곳에 **측정 주(2026-12-20)** 를 적고, 카테고리 이름 옆에 **GenRank.com 카테고리 에디션**(`/ko-kr/c/{key}`), 질문마다 **GenRank.com 질문 페이지**(`/ko-kr/q/{slug}`)로 가는 링크를 두었습니다. 첫 HTML(정적 프리렌더)에도 이 링크들이 `<a href>`로 들어 있습니다.
+- 화면 하단 `원본 대조` 섹션에도 카테고리·질문 6개·API 문서 링크를 모았습니다.
+- 응답은 **저장해 두고 씁니다**: 대표 6개 카테고리의 이번 주·직전 주 인용은 `public/data/snapshots/{key}.json`(정적 스냅샷, 부트에 포함), 그 밖의 카테고리는 Cloudflare KV에 8일 캐시 + Cache API 1시간 캐시. 새 측정 주(일요일 00:00 KST 시작)가 바뀌면 KV 키의 주차 버킷(`w=YYYY-MM-DD`)이 달라져 다시 읽고, 매주 월요일 09:10 KST GitHub Actions(`.github/workflows/snapshot.yml`)가 `scripts/snapshot.py`로 스냅샷을 다시 받습니다.
 
-1. **열면 바로** — 기본 카테고리('데이팅 앱')의 이번 주 실측 결과와 **이번 주 글쓰기 플랜** 카드가 로딩 없이 그려집니다. 상단에 `출처: GenRank.com · 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST`가 표시되고, 그 아래 **「처음이신가요? — 매주 월요일 3분 사용법」**을 펼치면 4단계 흐름이 나옵니다.
-2. **내 채널 선택** — 네이버 블로그(`blog.naver.com`) · 티스토리(`*.tistory.com`) · 브런치 · 유튜브 · 인스타그램 · 뉴스레터(`substack.com`·`stibee.com` 등) · 직접 입력 도메인 중 하나를 고르면, 어느 AI에 몇 개의 답변으로 인용됐는지, 최근 4주 추이가 어떻게 움직였는지, 실제 인용 글 제목·URL이 무엇인지 보여 줍니다.
-3. **이번 주 글쓰기 플랜 → 다음 글 설계** — 빈틈 AI(2주 연속인지 이번 주 새로 빠졌는지), 공략 질문과 질문별 AI ✓/✗, 제목 패턴, 다음 글 제안을 확인하고 **「이 설계를 다음 글 목표로 저장」**(또는 **「글쓰기 브리프 복사」**로 메모에 옮기기)을 누릅니다.
-4. **☆ 저장** — 카테고리를 저장하면 상단 루프라인과 '★ 저장한 카테고리'에 모입니다.
-5. **매주 월요일** — 새 측정 주가 올라오면 상단 루프라인에 "새 측정 주 도착", 저장한 카테고리 칩에 '새 측정 주' 배지가 붙습니다. 항목을 누르면 **재방문 변동 스트립**(지난 확인 대비 인용 AI·답변 수, 새로 진입·이탈 도메인, **지난주 다음 글 목표 결과**)이 보이고, **★ 내 채널 리포트** 탭에서 저장한 카테고리 전체의 변동을 한눈에 본 뒤 다음 글 설계로 이어 갑니다.
+## 쓴 GenRank.com API 경로 (전부 API v2)
 
-## 실측 검증 (공개 배포본 · 375×812 모바일 뷰포트 · Playwright, 2026-12-21)
-
-| 확인 항목 | 실측 결과 |
+| 경로 | 무엇에 쓰나 |
 |---|---|
-| 첫 페인트 즉시 렌더 | `/api/**` 요청을 **응답 없이 붙잡아 둔 채로도** `.hero`까지 0.3~0.7초 (캐시 없는 첫 로드, 실측 320~661ms), 로딩 스켈레톤 **0개**, 히어로 수치 `3 / 6 · 12 · 6`, 인용 글 5개, 6개 AI 카드 6개, 패턴별 참고 사례 5개, 지난주 변동 4줄, 글쓰기 플랜·다음 글 설계 카드 |
-| JS 없는 크롤러/미리보기 | `curl https://ai-reads.pages.dev/`의 정적 HTML(32,526바이트)에 `이번 주 글쓰기 플랜`, `이 설계를 다음 글 목표로 저장`, `네이버 블로그`, `33 / 36`, `다음 글 설계`, `처음이신가요? — 매주 월요일 3분 사용법`이 포함(정적 프리렌더). JS를 끈 브라우저에서도 같은 내용 표시 |
-| 휴대전화 조작(375px) | 채널 칩 전환(네이버→티스토리→브런치→유튜브→인스타그램→뉴스레터→내 홈페이지) · 카테고리 검색→이동 · ☆ 저장→★ 저장됨 · 목표 저장→목표 해제 · 브리프 복사(클립보드 실측: 5줄 텍스트) · 탭 전환(진단↔★ 내 채널 리포트) · 리포트 카드 탭→진단 이동 |
-| 빈 결과·오류 대응 | '웰빙 및 셀프케어'(`activities-wellness`, 질문 0개) — 안내 화면 · `/api/**` 차단 시 스냅샷 유지 + "실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (스냅샷 수집 12.21 10:50 KST) · 다시 시도" · 내 홈페이지 빈 칸은 적용 버튼 비활성 |
-| 제목 패턴·참고 사례 일치 | 패턴별 참고 사례의 개수(추천·TOP 24 · 최신·연도 22 · 순위·비교 16 · 가이드·정리 10 · 후기·실사용 10)가 ‘다음 글 설계’의 집계와 같은 모집단(제목 있는 인용 페이지 77개)으로 일치
-| 콘솔 오류 | **0건** (첫 진입·API 최신화·채널 전환·검색·저장·리포트·재방문 전환·목표 저장 모두) |
-| 가로 넘침 | `document.documentElement.scrollWidth = 375` (375px 뷰포트) |
-| 측정 주 최신화 | `/api/meta` 200 `KV_HIT`, `/api/category/software-social-dating` 200 → 화면·수치 동일(`3 / 6 · 12 · 6`) |
-| 질문별 AI 인용 | `/api/category/software-social-dating`의 `question_results` 3개 질문: “가장 좋은 데이팅 앱은?” 누락 4/6(ChatGPT·Claude·Gemini·구글 AI 개요) · “30대가 많이 쓰는 소개팅 앱 뭐야?” 누락 4/6 · “진지한 만남에 가장 좋은 데이팅 앱은?” 누락 3/6 |
-| 채널 전환 | 티스토리 `1/6 · 5개 · 2질문` · 브런치 `2/6 · 3개 · 2질문` · 유튜브·인스타그램·뉴스레터 "이번 주 상위 50개 인용 도메인 목록에 없음" 빈 상태 |
-| 내 홈페이지(직접 입력) | 빈 칸이면 '적용' 비활성(오류 표시 없음) · `not a domain` 입력 시 "도메인 형식으로 입력해 주세요. 예: myblog.com" · `https://www.brunch.co.kr/abc` 입력 시 `brunch.co.kr`로 정규화해 `2/6 · 3개 · 2질문` |
-| 카테고리 검색 | '카페' 검색 2건 → '카페 및 베이커리' `3/6 · 14개 · 8질문` |
-| 빈 결과 카테고리 | '웰빙 및 셀프케어'(`activities-wellness`, 질문 0개) — "아직 측정된 질문·브랜드가 없습니다" 안내, API 호출 없음 |
-| API 실패 시 | 스냅샷 화면 유지 + "실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (스냅샷 수집 12.21 10:50 KST) · 다시 시도" |
-| 저장 → ★ 내 채널 리포트 | 저장 1곳 → 리포트 `1/1` 카드(인용 AI 3/6·답변 12개, 지난주 대비 도메인 진입 23/이탈 23), 카드 탭 → 해당 카테고리 진단으로 이동 |
-| 새 측정 주 재방문 | 지난주 기준(12-13) 저장 상태에서 상단 "새 측정 주 도착 — 저장한 카테고리 3곳 중 1곳", 칩 배지 '새 측정 주', 재방문 스트립 "인용 AI 3곳·답변 16개 → 12개 ▼-4개", 리포트 카드 "지난 확인(2026-12-13) 대비: 답변 16→12 ▼-4개" |
-| 다음 글 목표 | 저장 시 `목표 저장됨 — ChatGPT · Claude · Gemini · 질문 “가장 좋은 데이팅 앱은?” · 추천·TOP형`, 다음 주 재방문 스트립·리포트 카드에 "지난주 다음 글 목표(2026-12-13) 결과 — 목표 AI 0/3곳에서 인용 — ChatGPT 0→0 · Claude 0→0 · Gemini 0→0" |
+| `GET /categories?language=ko&limit=1000` | 622개 카테고리 목록·검색 |
+| `GET /categories/{key}/citations?language=ko&limit=50&urls=10` | 이번 주 인용 도메인 50곳·페이지 `title`·`url`·`responses`·유형 → 인용 제목 77개, 문법 개수, 질문별 세부와 무관한 카테고리 수치 |
+| `GET /categories/{key}/citations?...&week={prev}` | 직전 주(2026-12-13) 인용 제목 → 이번 주 새 제목 47 · 유지 30 |
+| `GET /categories/{key}/questions?language=ko&limit=100` | 질문 목록(질문 칩·GenRank 질문 페이지 링크) |
+| `GET /questions/{slug}/results?language=ko` | 질문별 모델 인용(`responses[].citations[]`의 `domain`·`url`·`title`) → 질문별 인용 제목·인용한 AI·출처 0개 AI |
+| `GET /runs?language=ko&weeks=4` | 측정 주·완료 시각(12.20 01:32 KST) |
+| `GET /models?language=ko` | 6개 AI 표시 이름·가중치 |
 
-실측 DOM 출력 발췌(공개 배포본, 2026-12-21):
+브라우저는 같은 도메인의 `/api/*`(Cloudflare Pages Function `_worker.js`)만 호출하고, 서버가 `Authorization: Bearer $GENRANK_API_KEY`로 대신 호출합니다. **API 키는 Pages 프로젝트의 secret 환경변수에만 있고 저장소·브라우저 코드·HTML 어디에도 없습니다.** (저장소 전체에서 `GENRANK_API_KEY`는 `os.environ`/`env.GENRANK_API_KEY` 참조와 문서뿐.)
 
+## 실행 방법
+
+### 1) 정적 스냅샷만으로 바로 열기 (설치 없음)
+
+```bash
+python3 -m http.server 8787 --directory public
+# → http://localhost:8787/  (대표 6개 카테고리·/c/·/q/·og·sitemap 전부 동작)
 ```
-[이번 주 글쓰기 플랜]  2026-12-20 (일) 측정 주 · 네이버 블로그
-① 빈틈 AI  ChatGPT · Claude · Gemini  [2주 연속 빈틈 3곳]
-② 공략 질문  “가장 좋은 데이팅 앱은?”  이 질문에서 내 채널 누락 4/6곳 — ChatGPT·Claude·Gemini·구글 AI 개요
-③ 제목 패턴  추천·TOP 24개(31%) · 최신·연도 22개(29%) · 순위·비교 16개(21%)  제목 있는 인용 페이지 77개 중
-[이 설계를 다음 글 목표로 저장]
 
-[공략 질문 — 질문별 AI 인용]
-“가장 좋은 데이팅 앱은?”  ChatGPT ✗ · 네이버 AI 브리핑 ✓ · Claude ✗ · Gemini ✗ · 구글 AI 개요 ✗ · 네이버 AI탭 ✓
-“30대가 많이 쓰는 소개팅 앱 뭐야?” 최적 선택  누락 4/6곳 — ChatGPT·Claude·Gemini·네이버 AI탭
-“진지한 만남에 가장 좋은 데이팅 앱은?”  누락 3/6곳 — ChatGPT·Claude·Gemini
+이 모드에서는 `/api/*`가 없으므로 첫 화면은 이번 주 정적 스냅샷으로 그려지고, 상단에 “실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 12.21 10:50 KST) · 다시 시도” 안내가 붙습니다.
 
-[주간 추이] 최근 4주 · 내 채널 인용 추이 (주별 인용 답변 수 · 인용 AI 수)
-19 | 11-29 | AI 3/6 | 15 | 12-06 | AI 3/6 | 16 | 12-13 | AI 3/6 | 12 | 12-20 | AI 3/6
+### 2) `/api/*` 프록시까지 포함한 로컬 실행 (Cloudflare Pages Functions)
 
-[재방문 변동 · 새 측정 주] 2026-12-13 확인 → 2026-12-20 지금
-지난 확인 때 인용 AI 3곳 · 인용 답변 16개 → 이번 주 인용 AI 3곳 · 인용 답변 12개 ▼ -4개
-이번 주 새로 진입 23곳 · 상위 50곳 밖으로 이탈 23곳
-지난주 다음 글 목표(2026-12-13) 결과 — 목표 AI 0/3곳에서 인용 — ChatGPT 0→0 · Claude 0→0 · Gemini 0→0
+```bash
+cp worker/worker.js public/_worker.js          # wrangler 로컬 실행용 (배포 시 deploy_pages.py는 이 파일을 올리지 않음)
+printf 'GENRANK_API_KEY=%s\n' "$GENRANK_API_KEY" > .dev.vars
+npx wrangler pages dev public --compatibility-date=2026-12-21
+# → http://localhost:8788/  /api/health 로 hasKey 확인
+```
 
-[화면 수치의 API 원시값 보기 (검증용)]  ← 결과 화면 하단 접기(details) 안에 실시간 계산
-답변 중 출처 인용 — citations.answers[].cited_answers 합계 33 / answers 합계 36
-AI별 답변·출처 인용 — ChatGPT 6/6 · 네이버 AI 브리핑 6/6 · Claude 6/6 · Gemini 6/6 · 구글 AI 개요 5/6 · 네이버 AI탭 4/6
-내 채널 도메인 원시값 — blog.naver.com: responses 12, questions 6, by_model(네이버 AI 브리핑 5 · 구글 AI 개요 3 · 네이버 AI탭 4)
-지난주 비교 — 직전 주 2026-12-13 도메인 50곳 vs 이번 주 50곳 → 신규 진입 23곳 · 이탈 23곳
-제목 패턴 — 제목 있는 인용 페이지 77개 — 추천·TOP 24 · 최신·연도 22 · 순위·비교 16 · 가이드·정리 10 · 후기·실사용 10
-최근 4주 추이 — 2026-11-29 AI 3곳 · 답변 19개 → 2026-12-06 AI 3곳 · 답변 15개 → 2026-12-13 AI 3곳 · 답변 16개 → 2026-12-20 AI 3곳 · 답변 12개
+### 3) 이번 주 스냅샷·정적 페이지 다시 만들기
+
+```bash
+GENRANK_API_KEY=... python3 scripts/snapshot.py      # categories·models·meta·snapshots(대표 6개) → add_qresults(질문 결과) → bootstrap.js
+cp scripts/index.template.html public/index.html
+python3 scripts/prerender.py                         # public/index.html 정적 프리렌더 (Playwright/Chromium)
+python3 scripts/build_pages.py                       # /c/{key}/ 622 · /q/{slug}/ 39 · og 이미지 45 · sitemap · robots
+```
+
+### 4) 배포
+
+```bash
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.py   # public/ 724개 파일 + Pages Function 번들
 ```
 
 ## API 수치 검증 예시 (2026-12-20 측정 주 · `software-social-dating`)
 
-화면의 모든 수치는 `public/data/snapshots/software-social-dating.json` 또는 `/api/category/software-social-dating`(GenRank API v2 `GET /categories/{key}/citations?language=ko&limit=50&urls=10`, `GET /categories/{key}/questions?language=ko`, `GET /questions/{slug}/results?language=ko`)의 원시 카운트에서 나옵니다. 수치를 가공·합성하지 않으며, 비율은 모두 원시 카운트의 단순 나눗셈으로 분모를 함께 표기합니다. 결과 화면 하단의 **「화면 수치의 API 원시값 보기」**를 펼치면 아래 값이 현재 응답에서 실시간으로 계산되어 보입니다.
-
 | 화면 표시 | API 원시값 (JSON 경로) |
 |---|---|
-| 답변 중 출처 인용 `33 / 36` | `citations.answers[]` 6개 모델: `answers` 6×6=36, `cited_answers` 6+6+6+6+5+4=33 |
-| ChatGPT 카드 `6 / 6 답변에서 출처 인용` | `citations.answers[0]` (`openai/gpt-6-luna`): `answers: 6`, `cited_answers: 6` |
-| 내 채널(blog.naver.com) `인용한 AI 3 / 6` | `citations.domains[0].by_model[]` 응답 > 0: `serpapi/naver-ai-overview 5`, `serpapi/google-ai-overview 3`, `serpapi/naver-ai-mode 4` → 3개 |
-| 내 채널 `인용 답변 합계 12` · `질문 6` | `citations.domains[0].responses: 12`, `.questions: 6` |
-| 최근 4주 추이 `19 → 15 → 16 → 12` | 현재 주 `citations.domains[0].responses: 12`, `prev_citations`(12-13) `16`, `history[0]`(12-06) `15`, `history[1]`(11-29) `19` — 모두 같은 도메인의 `responses` |
-| 빈 AI `2주 연속 빈틈` | 이번 주 `citations.domains[0].by_model[openai/gpt-6-luna].responses = 0` 이고 직전 주 `prev_citations`에서도 `0` (활용 중인 두 주 모두 0) |
-| 공략 질문 “가장 좋은 데이팅 앱은?” 누락 `4/6곳` — ChatGPT·Claude·Gemini·구글 AI 개요 | `question_results[0].data.responses[]` (`GET /questions/dating-apps-ko/results?language=ko`): `citations[].domain`에 `blog.naver.com`이 있는 모델은 `serpapi/naver-ai-overview`·`serpapi/naver-ai-mode` 2곳, 없는 모델은 `openai/gpt-6-luna`·`anthropic/claude-haiku-5.5`·`google/gemini-3.5-flash-lite`·`serpapi/google-ai-overview` 4곳 |
-| 다음 글 설계 ChatGPT `주로 읽은 유형("그 외" 제외) 리뷰·중개 5/6` | `citations.types[type=directory].by_model[openai/gpt-6-luna]`: `responses: 5`, `answers: 6` ('그 외'를 제외한 최상위 유형) |
-| 다음 글 설계 `새로 진입 23곳 · 이탈 23곳`, `blog.naver.com ▼-4 (16→12)` | `prev_citations`(2026-12-13)의 `domains` 50개와 `citations.domains` 50개 비교. `blog.naver.com` `responses` 16→12 |
-| 제목 패턴 `추천·TOP 24 (31%)` (제목 있는 인용 페이지 77개 기준) | `citations.domains[].urls[].title` 중 제목이 있는 페이지 77개에서 `추천|top N|베스트|best|인기` 매칭 24개 |
-| 재방문 변동 `인용 AI 3곳 · 인용 답변 16개 → 이번 주 12개 ▼-4개` | localStorage에 저장한 지난 확인 기준값(직전 주 2026-12-13의 `blog.naver.com` `responses: 16`) vs 이번 주 `responses: 12` |
-| 내 채널 리포트 `지난주 대비: AI 변동 없음 · 도메인 진입 23 / 이탈 23` | 카테고리별 현재 주/직전 주 `citations`의 `by_model` 응답>0 비교 + 도메인 집합 차이 |
-| 다음 글 목표 결과 `목표 AI 0/3곳에서 인용 — ChatGPT 0→0 …` | 목표 저장 시점의 `by_model` 응답(0) vs 현재 주 `by_model` 응답(0) |
+| 인용 제목 `77` | `citations.domains[]` 50곳의 `urls[]` 중 `title` 비어 있지 않은 항목 77개(전체 URL 항목 87) |
+| 숫자 든 제목 `49%` (38개) | 위 77개 제목에 `\d` 매칭 38개 |
+| 연도·최신 `29%` (22개) | `20\d{2}|최신|올해|최근` 매칭 22개 |
+| 추천·TOP `26개 34%` · 비교·차이 `15개 19%` · 후기·실사용 `10개 13%` · 가이드·정리 `9개 12%` · 질문형 `8개 10%` · 가격·무료 `4개 5%` | 각 정규식 매칭 수(중복 허용) |
+| 이번 주 새 제목 `47` · 유지 `30` | 이번 주 `urls[].url` 77개 − `prev_citations.domains[].urls[].url`(83개) 교집합 = 유지 30 |
+| ‘가장 좋은 데이팅 앱은?’ 인용 제목 `23개` | `question_results[0].data.responses[]` 6개 모델 `citations[]`의 합집합(23) |
+| 네이버 AI탭 인용 0개 | `question_results[1].data.responses[model_id=serpapi/naver-ai-mode].citations` 길이 0 |
+| 가장 많이 인용된 제목 “스카이피플, 국내 최초 학교·직장 인증 소개팅 앱” | `citations.domains[domain=skypeople.me].urls[0]` `responses: 3` |
+| 카페 및 베이커리 `90개` · 숫자 `33%` · 연도 `16%` · 새 제목 `57` | `snapshots/places-cafes.json` 동일 계산 (90·30·14·57) |
+| 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST | `/api/meta` → `latest.week_start`, `latest.completed_at` |
 
-그 밖에 `/api/health`로 키·KV 바인딩 설정 여부(값은 노출하지 않음), `/api/meta`의 `latest.completed_at`(화면의 측정 완료 시각)을 확인할 수 있습니다.
+## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-22)
 
-## 무엇을 보여 주나
-
-1. **첫 페인트 즉시 렌더 + 백그라운드 최신화** — `data/bootstrap.js`의 기본 카테고리 스냅샷을 동기 렌더한 뒤 `/api/category/...`로 최신화합니다. 대표 카테고리 6개는 정적 스냅샷(`data/snapshots/*.json`)을 먼저 보여 주고 API로 최신화하고, 그 밖의 622개 카테고리는 검색·온디맨드 조회입니다. 질문이 아직 없는 61개 카테고리는 깔끔한 빈 상태 안내를 보여 줍니다.
-2. **이번 주 글쓰기 플랜(첫 화면 카드)** — ① 빈틈 AI(2주 연속 빈틈/이번 주 새로 빠짐) ② 공략 질문(질문별 내 채널 누락 AI 수) ③ 제목 패턴 ④ 「이 설계를 다음 글 목표로 저장」을 한 카드로 요약합니다.
-3. **내 채널 카드(히어로)** — 고른 채널의 도메인(네이버 블로그=`blog.naver.com`, 티스토리=`*.tistory.com`, 브런치=`brunch.co.kr`, 유튜브, 인스타그램, 직접 입력한 도메인)이 이번 주 상위 50개 인용 도메인에 있는지 찾아, 인용한 AI 수(6곳 중), 인용 답변 합계, **최근 4주 인용 추이**(현재 주 + 직전 주 + 과거 2주 `history`), 실제로 인용된 페이지 제목·URL(최대 5개)과 AI별 인용 수를 보여 줍니다. 없으면 "이번 주 상위 50개 인용 도메인 목록에 없음"으로만 표현합니다.
-4. **다음 글 설계(빈틈 상세)** — 내 채널이 비어 있는 AI별로 2주 연속 빈틈/이번 주 새로 빠짐을 구분하고, 그 AI가 주로 읽은 매체 유형·인용 상위 도메인·대표 인용 제목·제목 패턴을 보여 줍니다. 이어서 **공략 질문별 AI 인용(✓/✗)** — `/questions/{slug}/results`의 모델별 `citations`에 내 채널 도메인이 있는지로 판정해, 내 채널이 가장 많이 빠진 질문을 '공략 질문'으로 고릅니다 —, 이번 주 인용 페이지 전체의 제목 패턴(추천·TOP / 순위·비교 / 후기·실사용 / 가이드·정리 / 질문형 / 최신·연도 / 가격·비용), 그리고 **다음 글 제안**(타깃 AI · 공략 질문 · 제목 패턴) 1줄을 제시합니다.
-5. **다음 글 목표(실험 추적)** — 「이 설계를 다음 글 목표로 저장」을 누르면 타깃 AI·공략 질문·제목 패턴과 저장 시점의 AI별 응답 수가 localStorage에 기록됩니다. 다음 새 측정 주에 재방문 변동 스트립과 ★ 내 채널 리포트 카드에 "목표 AI N/3곳에서 인용 — ChatGPT 0→1 ✓ …"처럼 결과가 표시됩니다.
-6. **6개 AI 매체 식성 카드** — ChatGPT(GPT-6 Luna) · 네이버 AI 브리핑 · Claude · Gemini · 구글 AI 개요 · 네이버 AI탭 각각에 대해 답변 중 출처 인용 비율, 가장 많이 인용한 출처 유형(분모 병기), 대표 도메인 3곳.
-7. **제목 패턴별 참고 인용 사례 · 지난주 대비 변동** — 순위 목록 대신 이번 주 인용 페이지를 제목 패턴별로 묶어 패턴마다 인용 답변 수 최상위 글을 하나씩 보여 줍니다(신규 배지 포함). 직전 주(`weeks[1]`, 예: 2026-12-13)와 비교한 새로 진입한 도메인·상위 50개 밖으로 빠진 도메인·인용 답변 수 변동·새로 등장한 인용 페이지도 함께 봅니다.
-8. **★ 저장한 카테고리 · 내 채널 리포트(주간 재방문)** — 카테고리를 저장하면 매주 월요일 새 측정 주마다 '새 측정 주' 배지와 상단 루프라인으로 알려 주고, 저장 카테고리를 다시 열면 **재방문 변동 스트립**(지난 확인 대비 인용 AI·답변 수, 새로 진입/이탈 도메인, 지난주 다음 글 목표 결과)을 1회 보여 준 뒤 확인 기준을 이번 주로 갱신합니다. **★ 내 채널 리포트** 탭은 저장한 카테고리 전체를 지난 확인/지난주와 비교해 한 화면에 모읍니다.
-9. **질문 목록 · 수치 검증 접기** — 이 카테고리(하위 포함)에서 AI가 받은 질문 문장(`intent`가 null이 아닌 질문에만 의도 라벨). 결과 화면 하단의 「화면 수치의 API 원시값 보기」를 펼치면 각 수치의 JSON 경로와 원시값이 보입니다.
-10. **측정 주·출처 표기** — 모든 결과에 `출처: GenRank.com`, 측정 주(`week_start`), 측정 완료 시각(`/runs`의 `completed_at`), 방법론 버전, "하위 카테고리 포함"을 표시합니다.
-
-## 고지와 한계
-
-- **인용 보장 아님** — 이 화면은 이번 주 AI 답변이 실제로 인용한 곳과 그 빈틈을 보여 줄 뿐, 글을 쓰면 인용·노출된다는 뜻이 아닙니다.
-- **상위 50개 인용 도메인 목록 기준** — 목록에 없다고 해서 인용되지 않았다는 뜻은 아닙니다.
-- **하위 카테고리 포함** — `citations`는 카테고리와 하위 카테고리 질문의 인용을 합산한 주간 수치입니다.
-- **질문 단위 수치는 방향성** — 모델별 답변 수(주당 최대 4개)가 적은 주에는 수치가 흔들릴 수 있습니다. 질문별 ✓/✗는 이번 주 그 질문의 그 모델 응답 `citations`에 내 채널 도메인이 포함됐는지의 판정이며, 활성 질문 중 앞의 3개만 조회합니다.
-- **제목 패턴은 단순 키워드 집계** — 상위 50개 인용 도메인에 표시된 인용 페이지 제목(`urls[].title`)을 정규식 키워드로 센 개수이며, 한 제목이 여러 패턴에 해당할 수 있습니다. AI별 제목 패턴은 그 AI가 인용한 도메인(도메인 단위 `by_model.responses > 0`)의 인용 페이지 제목을 기준으로 한 근사치이고, "대표 인용 제목"은 그 도메인에서 가장 많이 인용된 페이지 제목입니다.
-- **4주 추이** — 현재 주 `citations`, 직전 주 `prev_citations`, 과거 2주 `history`(GenRank API의 `?week=` citations)에서 같은 채널 도메인의 `responses` 합계와 응답>0인 AI 수를 계산한 값입니다. `history`를 받지 못한 경우(스냅샷 대체 표시 등)에는 가용한 주만 표시합니다.
-- 유형별 비율의 분모는 그 AI가 답한 답변 수(`answers`)이며, 한 답변이 여러 유형을 인용하면 유형별 합계는 답변 수보다 클 수 있습니다.
-- 데이터 이용 약관에 따라 지수 전체를 재배포하지 않고, 카테고리 단위 큐레이션·온디맨드 조회·캐시만 사용합니다.
-
-## 구조
-
-```
-public/                      정적 프런트 (빌드 도구 없음, 바닐라 HTML/CSS/JS)
-  index.html                 scripts/index.template.html 의 슬롯을 prerender.py 로 채운 정적 프리렌더 결과
-  styles.css · app.js
-  data/bootstrap.js          첫 페인트 즉시 렌더용 부트 데이터(기본 카테고리 스냅샷+모델+측정 주) — build_bootstrap.py 생성
-  data/categories.json       622개 카테고리 목록 (주 1회 스냅샷)
-  data/models.json           6개 AI 모델 표시 정보
-  data/meta.json             최근 측정 주 완료 정보 (/runs)
-  data/snapshots/{key}.json  대표 카테고리 6개 스냅샷 (citations·지난주·questions)
-docs/                        README용 실제 배포본 스크린샷 (375px 모바일)
-  mobile-preview.png · mobile-design.png · mobile-report.png
-worker/worker.js             Cloudflare Pages Function (/api/*) — GenRank API 프록시
-scripts/index.template.html  index.html 템플릿 (<!--slot:...--> 자리 포함)
-scripts/prerender.py         템플릿 슬롯에 기본 상태 렌더 결과를 채워 public/index.html 생성 (Playwright 필요)
-scripts/snapshot.py          주간 스냅샷 (GitHub Actions, GENRANK_API_KEY secret)
-scripts/build_bootstrap.py   public/data/*.json → public/data/bootstrap.js (snapshot.py가 자동 호출)
-scripts/deploy_pages.py      Cloudflare Pages 직접 업로드 (정적 에셋 + _worker.bundle)
-.github/workflows/snapshot.yml  매주 월요일 09:10 KST 스냅샷 갱신
-```
-
-### 첫 페인트 즉시 렌더 동작
-
-1. `index.html`이 `data/bootstrap.js`를 동기 `<script>`로 먼저 읽어 `window.__AIREADS_BOOT__`(기본 카테고리 스냅샷 + 6개 모델 + 측정 주 + 대표 카테고리 최소 메타)를 만듭니다.
-2. `app.js`는 `DOMContentLoaded` 전에 이 값만으로 `renderWeekline → 대표 칩 → 내 채널 칩 → 결과(히어로·다음 글 설계·6개 AI·TOP 5·지난주 변동·질문)`을 동기 렌더합니다. 네트워크 요청은 하나도 기다리지 않습니다.
-3. 그다음 `categories.json`(검색용)과 `/api/meta`, `/api/category/{key}`를 비동기로 불러와 **수치가 달라진 경우에만** 다시 그리고(동일하면 DOM을 유지), API 실패 시에는 스냅샷 화면을 유지한 채 안내와 "다시 시도"를 붙입니다. 질문별 AI 인용(`question_results`)과 과거 2주 `history`는 API 최신화 때 들어와 같은 화면에 반영됩니다.
-
-### API 프록시(Worker) 동작
-
-GenRank API v2는 CORS 헤더가 없고 키를 브라우저에 넣을 수 없으므로, 같은 `*.pages.dev` 도메인의 `/api/*`로만 호출합니다.
-
-| 경로 | 설명 |
+| 확인 항목 | 실측 결과 |
 |---|---|
-| `GET /api/category/{key}` | 이번 주 `citations`(limit=50, urls=10) + 직전 주 `citations` + 과거 2주 `history`(urls=0) + `questions` + 상위 3개 질문의 `question_results`(`/questions/{slug}/results` 트리밍). 필요할 때만 GenRank API를 호출하고 KV에 8일 캐시(주간 키). |
-| `GET /api/meta` | `/runs` 최신 완료 주 정보. KV 1시간 캐시. |
-| `GET /api/health` | 키·KV 바인딩 설정 여부만 확인(값은 노출하지 않음). |
+| 첫 페인트 즉시 렌더(375×812) | `/api/**` 요청을 응답 없이 붙잡아 둔 채로도 `.hero`까지 **691ms**, 로딩 스켈레톤 0개, 히어로 수치 `77 · 49% · 29% · 47`, 제목 3안·문법 8행·목록 77개가 바로 표시 |
+| API 최신화 | 붙잡아 둔 `/api/category/software-social-dating`을 풀면 같은 수치로 다시 그림 오류 0건 |
+| JS 없는 크롤러/미리보기 | `curl https://ai-reads.pages.dev/` 첫 HTML(51,797바이트)에 `AI가 인용한 제목`·`데이팅 앱`·`인용 제목 77개`·제목 3안(`데이팅 앱 추천 TOP 5` 등)·`추천·TOP`·`GenRank.com 카테고리 에디션` `<a href>` 링크 포함 |
+| 카테고리 전환 | 대표 칩 `카페 및 베이커리` → `90 · 33% · 16% · 57`, 목록 90개(공개 배포본) |
+| 카테고리 검색→비대표 카테고리 | `은행` → `은행 및 뱅킹` 로드 **2.0초**, `88 · 45% · 24% · 73`, 콘솔 오류 0건 |
+| 질문 칩 | “30대가 많이 쓰는 소개팅 앱 뭐야?” → 인용 제목 23개, “출처를 인용한 답변이 없는 AI — 네이버 AI탭 (인용 0개)” 표시 |
+| 문법 필터 | `추천·TOP` → 26개, `전체` 77개 |
+| 주제어·다시 짓기 | `소개팅 앱` 입력 → 3안이 `소개팅 앱 추천 TOP 5` · `소개팅 앱 최신 가이드 2026` · `소개팅 앱 순위 비교 2026` 로 바뀜, `다른 3안` → 다음 조합 |
+| 복사 | `제목 복사` → 클립보드 실측 `소개팅 앱 최신 가이드 2026`, 토스트 “제목을 복사했습니다” |
+| 저장·새 측정 주 | `제목 저장` → 저장 목록 1건, `저장 2026-12-22 · 2026-12-20 문법`, 다음 주 새 측정 주가 오면 `새 측정 주` 배지와 “저장할 때 → 지금” 표시(로컬 스냅샷 12-13 저장분으로 동작 확인) |
+| 발행 캘린더(.ics) | 내려받기 `ai-reads-title.ics`, `DTSTART:20261223T110000Z`(내일 20:00 KST)·`DTEND` 1시간·`SUMMARY:블로그 발행: …`·`VALARM -PT1H` |
+| 느린 응답 안내 | `/api/**`를 붙잡아 두면 1.2초 뒤 “불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다”, 6초 뒤 “응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 2026-12-20)” |
+| API 오류 안내 | `/api/**` 차단 → 화면 유지 + “실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 12.21 10:50 KST · Failed to fetch) · 다시 시도” |
+| 오래된 측정 주 | `activities-wellness`(질문 0개) → “측정 주 2026-10-25 (일) · 이 카테고리는 최신 주(2026-12-20)에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다” |
+| 검색 빈 결과 | 없는 낱말 → “검색 결과가 없습니다 — 다른 낱말로 찾아보세요 (예: 카페, 치과, 은행).” |
+| 카테고리 주소 `/c/{key}/` | `https://ai-reads.pages.dev/c/places-cafes/` 200 · 첫 HTML에 카페 및 베이커리 수치(90 등) 프리렌더 · `<title>` `카페 및 베이커리 — AI가 인용한 제목 문법과 제목 3안 | GenRank.com` · `og:image` `/og/c-places-cafes.png` |
+| 질문 주소 `/q/{slug}/` | `https://ai-reads.pages.dev/q/dating-apps-ko/` 200 · 제목 “가장 좋은 데이팅 앱은?” — 6개 AI가 인용한 제목 23개 · `og:image` `/og/q-dating-apps-ko.png` |
+| 가로 넘침 | 375px 뷰포트 `scrollWidth = 375`, 1280px 뷰포트 `scrollWidth = 1280` |
+| 콘솔·페이지 오류 | 0건 (첫 진입·최신화·주제어·다시 짓기·복사·저장·.ics·필터·질문 칩·카테고리 전환·검색·라우트 직접 열기) |
 
-- **캐시**: Cache API(엣지 1시간, `X-Cache: EDGE_HIT`) → KV(6시간 신선, `KV_HIT` / 만료 후 `If-None-Match` 재검증 → `304`면 기존 데이터 재사용).
-- **오류 처리**: 429 `RATE_LIMITED`(Retry-After ≤ 5초면 1회 대기 후 재시도), 429 `QUOTA_EXCEEDED`, 503 `UNAVAILABLE`(1회 재시도) 시 직전 캐시가 있으면 `stale` 표시와 함께 보여 주고, 없으면 오류 코드·메시지·`retry_after`를 돌려줍니다.
-- **쿼터 보호**: 캐시 미스 기준 IP당 시간당 40회 상한, 키 검증용 카테고리 목록은 정적 스냅샷을 사용.
-- **키 보안**: `GENRANK_API_KEY`는 Cloudflare Pages 프로젝트의 `secret_text` 환경변수에만 있으며 저장소·프런트엔드 번들·로그에 값이 없습니다.
+## 디자인 — 활판 인쇄(letterpress) ‘주간 인용 제목지’ 지면
 
-### 쿼터
+- **색**: 종이 크림 `#f6f1e6`, 잉크 검정 `#17150f`, 먹회색 `#6b6355`, 규칙선 `#d8cfbc`, 강조 주홍 `#c8412b` 하나. 보라·파랑 그라데이션 없음, 빛나는 유리 상자 없음, 이모지 아이콘 없음.
+- **글꼴**: 제목·숫자·제목 3안은 명조(**Noto Serif CJK KR** 한국어 서브셋을 `public/fonts/serif-ko.woff`로 직접 호스팅, SIL OFL 1.1 · 라이선스 `public/fonts/OFL-NotoSerifCJK.txt` — AI가 인용한 ‘글 제목’을 다루는 지면이므로 활자 느낌의 명조를 골랐습니다), 본문은 고딕(Pretendard → Apple SD Gothic Neo → Noto Sans KR 순 시스템 글꼴), 숫자·측정 주는 고정폭(IBM Plex Mono → 시스템 monospace).
+- **배치**: 신문 이름판(nameplate) → 얇은 이중 규칙선 → 발행 호수(“2026년 51호 · 2026-12-20”) → 주홍 번호가 붙은 01~05 섹션. 카드는 왼쪽 색 띠·둥근 모서리·그림자 없이 **1px 규칙선과 여백**으로만 구분하고, 제목 3안은 교정지처럼 ‘가·나·다’ 원형 번호와 빨간 밑줄을 씁니다. 통계는 같은 크기 숫자 상자 격자가 아니라 **큰 명조 숫자 4개 + 세로 헤어라인 한 줄**로 놓았습니다.
+- **반응형**: 375px(1단, 통계 2×2) · 480px 이하 여백 축소 · 900px 이상에서 지면을 **2단**(왼쪽 ‘02 내 제목 짓기’, 오른쪽 ‘04 질문별로 보기’)으로 펼치고 인용 제목 목록은 2열, 1180px 이상 이름판 66px. 1280×720 첫 화면에 이름판·카테고리 칩·01 수치·다음 섹션 첫 줄까지 들어와 16:9 시연 영상에 꽉 찹니다.
+- **화면 문구**: “수치·문법·인용 답변·측정 주·저장할 때 → 지금” 처럼 이 서비스 데이터 이름만 씁니다. 빈말(“AI 기반”, “한눈에”, “인사이트”) 없음.
 
-- 스냅샷: 카테고리 1 + 모델 1 + runs 1 + 대표 6×3 = 약 21콜/주.
-- 온디맨드: 새 카테고리 1개 = citations 1 + 직전 주 1 + history 2 + questions 1 + 질문 결과 3 = 최대 8콜, 이후 캐시.
-- 공모전 개발 트랙 한도(분당 30 · 하루 1,000 · 월 10,000) 안에서 동작합니다.
+## 안정성
 
-## 로컬 실행·배포
+- **API 키**: Cloudflare Pages secret `GENRANK_API_KEY`만 사용, `worker/worker.js`가 서버에서 `Authorization` 헤더로 호출. 저장소·브라우저·정적 HTML에 키 없음.
+- **빈 결과**: 질문 결과가 0개인 AI 안내, 문법 필터 결과 0개 안내, 질문 없는 카테고리·측정 전 카테고리 안내, 검색 결과 없음 안내, 인용 제목이 없는 카테고리 빈 화면(`emptyHTML`).
+- **느린 응답**: 1.2초 뒤 ‘불러오는 중…’, 6초 뒤 ‘응답이 느립니다 — 스냅샷으로 계속 표시’.
+- **API 오류**: 이전 스냅샷 화면을 유지한 채 오류 배너 + `다시 시도` 버튼. 스냅샷도 없으면 오류 화면 + `다시 시도`.
+- **남용 방지**: 새 카테고리 캐시 미스는 IP당 시간당 40회, KV 6시간 신선도·8일 TTL, Cache API 1시간, 업스트림 429/503은 `Retry-After` 만큼 한 번 재시도.
+- **테스트**: 이 문서의 실측 표가 실제 검증 기록입니다. 로컬 검사 스크립트 `tmp_local_check.py`·`tmp_live_check.py`(작업 공간 `work/genrank-app/`, 저장소에는 포함하지 않음).
 
-```bash
-# 0) 첫 페인트 부트 파일 생성 (스냅샷 갱신 뒤 자동 호출됨)
-python3 scripts/build_bootstrap.py
+## 파일 구조
 
-# 0-1) 정적 프리렌더 (UI·스냅샷 변경 뒤 다시 실행, Playwright Chromium 필요)
-python3 scripts/prerender.py
-
-# 1) 스냅샷 (선택: 주간 데이터 갱신)
-GENRANK_API_KEY=... python3 scripts/snapshot.py
-
-# 2) 배포 (정적 에셋 + Pages Function)
-export CLOUDFLARE_API_TOKEN=...
-export CLOUDFLARE_ACCOUNT_ID=...
-python3 scripts/deploy_pages.py
 ```
-
-- Cloudflare Pages 프로젝트(`ai-reads`)의 환경변수: `GENRANK_API_KEY`(secret_text), KV 바인딩 `AI_READS_KV`.
-- 로컬 정적 미리보기: `python3 -m http.server 8080 -d public` — 단, `/api/*`는 Pages Function이 처리하므로 배포본에서 확인합니다(API 실패 시 대표 6개 카테고리는 정적 스냅샷으로 대체 표시됨).
-- GitHub Actions의 `GENRANK_API_KEY` secret을 설정하면 매주 월요일 스냅샷·`bootstrap.js`가 커밋됩니다.
-
-## AI 도구 사용 범위 (투명성 고지)
-
-- 코드 작성·오타 점검·리팩터링 초안에 AI 코딩 어시스턴트를 사용했습니다. 데이터는 GenRank.com API v2 실응답만 사용하며, 수치는 가공·합성하지 않았습니다(화면의 비율은 모두 API 원시 카운트의 단순 나눗셈으로 분모를 병기).
-- 화면에는 데이터의 출처·측정 주·한계 고지만 표시합니다.
+public/
+  index.html            정적 프리렌더된 첫 화면 (scripts/prerender.py 산출)
+  app.js styles.css     화면 코드 (바닐라 JS/CSS, 프레임워크 없음)
+  data/                 bootstrap.js · snapshots/*.json(대표 6개, question_results 포함) · categories.json · meta.json · models.json
+  c/{key}/index.html    카테고리 주소 622개 (대표 6 = 앱 화면 스냅샷, 나머지 = 카테고리별 안내 + 앱 열기)
+  q/{slug}/index.html   질문 주소 39개 (질문별 인용 제목 목록)
+  og.png og/*.png       공유 그림 1200×630 (기본 · 카테고리 6 · 질문 39)
+  fonts/                Noto Serif CJK KR 한국어 서브셋(woff) + OFL 라이선스
+  sitemap.xml robots.txt
+worker/worker.js        Pages Function: /api/meta, /api/category/{key}, /api/health (KV·Cache·ETag·재시도)
+scripts/                snapshot.py · add_qresults.py · build_bootstrap.py · prerender.py · build_pages.py · deploy_pages.py · index.template.html
+docs/                   README 스크린샷 (배포본 캡처)
+.github/workflows/snapshot.yml   매주 월요일 09:10 KST 스냅샷 갱신
+```
 
 ## 라이선스·출처
 
-- 데이터: **Source: GenRank.com** — GenRank.com Data 이용 약관(https://www.genrank.com/terms) 준수.
-- 코드: MIT
+- 코드 MIT (`LICENSE`). 데이터 출처: **GenRank.com** 한국어 주간 지수 API v2 — 모든 수치는 API 응답에서 계산했고 가공하지 않았습니다.
+- 글꼴: **Noto Serif CJK KR** (Google/Adobe, SIL Open Font License 1.1) 한국어 서브셋 — `public/fonts/serif-ko.woff`, 라이선스 전문 `public/fonts/OFL-NotoSerifCJK.txt`. 그 밖의 외부 라이브러리·이미지·음악 없음.
+- 제목 3안은 인용 제목의 문법을 조합한 **작명 예시**이며 실제 인용을 보장하지 않습니다. 화면 수치는 상위 50개 인용 도메인의 `urls[]`(도메인당 최대 10개)에 공개된 제목 기준입니다.
