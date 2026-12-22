@@ -237,64 +237,8 @@ section { margin: 0 0 30px; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
 
 /* ───────── 작은 화면 (≤480) ───────── */
-@media (max-width: 480px) {
-  .wrap { padding: 0 14px 40px; }
-  .nameplate { font-size: 34px; }
-  .tagline { font-size: 15px; }
-  .cat-name { font-size: 29px; }
-  .sec-title { font-size: 20px; }
-  .idea-title { font-size: 21.5px; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .stats div:nth-child(3) { border-left: 0; padding-left: 0; }
-  .stats div:nth-child(n+3) { border-top: 1px solid var(--rule-2); }
-  .stats dd { font-size: 30px; }
-  .idea { padding-left: 34px; }
-  .idea-no { width: 24px; height: 24px; font-size: 12px; }
-}
-@media (max-width: 360px) {
-  .nameplate { font-size: 30px; }
-  .idea-title { font-size: 19.5px; }
-  .cat-name { font-size: 26px; }
-}
 
 /* ───────── 넓은 화면 (데스크톱 16:9) ───────── */
-@media (min-width: 900px) {
-  body { font-size: 16px; }
-  .wrap { padding: 0 28px 56px; }
-  .mast { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "row row" "name date" "tag tag" "week week" "how how"; column-gap: 24px; }
-  .mast-row { grid-area: row; }
-  .nameplate { grid-area: name; font-size: 58px; margin: 12px 0 2px; }
-  .tagline { grid-area: tag; font-size: 18px; max-width: 44em; margin-top: 2px; }
-  .weekline { grid-area: week; }
-  .howto { grid-area: how; }
-  .picker { flex-direction: row; align-items: center; gap: 14px; margin-top: 16px; }
-  .picker .chips { flex: 1 1 auto; }
-  .picker .search { flex: 0 0 300px; }
-  .hero { display: grid; grid-template-columns: 1fr 300px; column-gap: 28px; grid-template-areas: "k k" "head head" "lede lede" "stats stats" "week week" "top top"; }
-  .hero .kicker { grid-area: k; } .hero-head { grid-area: head; } .hero-lede { grid-area: lede; }
-  .hero .stats { grid-area: stats; } .hero-week { grid-area: week; } .hero-top { grid-area: top; }
-  .stats dd { font-size: 44px; }
-  .cat-name { font-size: 42px; }
-  .sec-title { font-size: 27px; }
-
-  /* 데스크톱 지면: 왼쪽 = 제목 짓기 / 오른쪽 = 문법·질문, 아래 = 전체 목록 2단 */
-  .result { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
-  .result > .hero, .result > .saved, .result > .duo, .result > .gram, .result > .titles, .result > .raw, .result > .src-links, .result > .empty { grid-column: 1 / -1; }
-  .duo { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
-  .duo > .lab { border-right: 1px solid var(--rule-2); padding-right: 32px; }
-  .duo > .qs { padding-left: 0; }
-  .result > .gram { grid-column: 1 / -1; }
-  .result > .titles { grid-column: 1 / -1; }
-  .tlist { column-count: 2; column-gap: 40px; }
-  .titem { break-inside: avoid; }
-  .titem:first-child { }
-  .gram-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
-  .gram-list li:nth-child(2) { border-top: 1px solid var(--ink); }
-  .idea-title { font-size: 28px; }
-}
-@media (min-width: 1180px) {
-  .nameplate { font-size: 66px; }
-}
 
 /* /design/ 디자인 사양 페이지 */
 .ds-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 10px 0 14px; }
@@ -302,4 +246,5 @@ section { margin: 0 0 30px; }
 .ds-sw b { display: block; font-size: 13px; margin-top: 5px; }
 .ds-sw code { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); }
 .ds-sw em { display: block; font-style: normal; font-size: 11px; color: var(--red); }
-@media (max-width: 640px) { .ds-grid { grid-template-columns: repeat(2, 1fr); } }
+
+.hero-next { margin: 8px 0 0; font-family: var(--mono); font-size: 11.5px; color: var(--red); letter-spacing: .01em; }

@@ -114,6 +114,23 @@
     return ' · 이 카테고리는 최신 주(' + esc(latest) + ')에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다';
   }
 
+  /* 다음 새 측정 주(일요일 00:00 KST)까지 남은 날 — 다시 찾아올 시점을 화면에 박아 둔다 */
+  function nextMeasure() {
+    var k = new Date(Date.now() + 9 * 3600 * 1000);
+    var day = k.getUTCDay();
+    var add = day === 0 ? 7 : (7 - day); // 오늘이 일요일이면 다음 주 일요일
+    var target = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + add, 0, 0, 0) - 9 * 3600 * 1000;
+    var diff = Math.max(0, target - Date.now());
+    var d = Math.floor(diff / 86400000);
+    var h = Math.floor((diff % 86400000) / 3600000);
+    var iso = new Date(target + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    return { iso: iso, d: d, h: h };
+  }
+  function nextMeasureText() {
+    var nm = nextMeasure();
+    return '다음 새 측정 주 ' + nm.iso + ' (일) 00:00 KST까지 D-' + nm.d + (nm.h ? ' (' + nm.d + '일 ' + nm.h + '시간)' : '');
+  }
+
   /* ───────────────────────── 유틸 ───────────────────────── */
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
@@ -378,6 +395,7 @@
       + '<div><dt>이번 주 새 제목</dt><dd>' + (ni ? ni.added : '—') + '</dd></div>'
       + '</dl>'
       + '<p class="hero-week">측정 주 <b>' + esc(week) + ' (일)</b>' + (prevWeek ? ' · 지난주 ' + esc(prevWeek) + ' 대비 새 제목 ' + (ni ? ni.added + '개 · 유지 ' + ni.kept + '개' : '—') : '') + staleNote(week) + '</p>'
+      + '<p class="hero-next">' + esc(nextMeasureText()) + ' — 저장한 제목의 문법 개수가 그때 바뀝니다.</p>'
       + (top ? '<p class="hero-top">가장 많이 인용된 제목 — “' + esc(top.title) + '” <cite>' + esc(top.domain) + ' · 인용 답변 ' + top.responses + '</cite></p>' : '')
       + (function () { var ov = overlapInfo(snap); if (!ov) return ''; var ni = state.newInfo; return '<p class="hero-find"><span class="find-tag">발견</span>질문 ' + ov.q + '개에서 6개 AI가 인용한 제목 ' + ov.n + '개 가운데 <b>' + (ov.n - ov.shared) + '개(' + (100 - ov.pct) + '%)는 단 한 AI만 인용</b>했습니다. 가장 겹친 질문에서도 ' + ov.best.n + '개 중 ' + ov.best.shared + '개만 함께 인용됐고' + (ni ? ', 이번 주 인용 제목 ' + state.titles.length + '개 중 ' + ni.added + '개(' + pct(ni.added, state.titles.length) + '%)는 지난주에 없던 새 제목' : '') + '입니다.</p>'; })()
       + '</section>';
@@ -455,7 +473,7 @@
       + '<div class="checker"><label for="myTitle">내 제목 문법 검사</label>'
       + '<input id="myTitle" type="text" maxlength="60" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'
-      + '<p class="revisit-line">이 제목을 <b>저장</b>해 두면, 다음 주 월요일 새 측정 주가 나왔을 때 문법 개수가 어떻게 바뀌었는지 이 화면에서 바로 보여 드립니다.</p>'
+      + '<p class="revisit-line">이 제목을 <b>저장</b>해 두면, ' + esc(nextMeasureText()) + ' 새 측정 주가 나왔을 때 문법 개수가 어떻게 바뀌었는지 이 화면에서 바로 보여 드립니다.</p>'
       + '</section>';
   }
 

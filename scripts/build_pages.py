@@ -183,7 +183,7 @@ def make_design_page(week):
 <meta name="theme-color" content="#17150f"><title>디자인 사양 — AI가 인용한 제목</title>
 <meta name="description" content="「AI가 인용한 제목」의 디자인 사양: 종이 크림·잉크·주홍 5색, 명조(Noto Serif CJK KR 서브셋) 제목과 고딕 본문, 1px 규칙선 지면, 375·480·900·1180px 반응형.">
 <link rel="canonical" href="%(base)s/design/"><meta property="og:title" content="디자인 사양 — AI가 인용한 제목"><meta property="og:description" content="색·글꼴·여백·반응형 사양과 배제한 흔한 AI 디자인 요소."><meta property="og:image" content="%(base)s/og.png">
-<link rel="stylesheet" href="/styles.css"></head><body><div class="wrap">
+<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/responsive.css"></head><body><div class="wrap">
 <header class="mast"><div class="mast-row"><span class="mast-kicker">AI가 인용한 제목 · 디자인 사양</span><span class="mast-date">%(week)s 주간</span></div>
 <h1 class="nameplate">디자인 사양</h1><p class="tagline">활판 인쇄(letterpress) <em>주간 인용 제목지</em> — 색 5개, 글꼴 3계열, 1px 규칙선, 375·480·900·1180px.</p>
 <div class="weekline">적용 화면: <a href="/">첫 화면</a> · <a href="/c/software-social-dating/">/c/software-social-dating/</a> · <a href="/q/dating-apps-ko/">/q/dating-apps-ko/</a></div></header>
@@ -301,7 +301,7 @@ def main():
                 "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"AI가 인용한 제목\">"
                 "<meta property=\"og:title\" content=\"%s\"><meta property=\"og:description\" content=\"%s\"><meta property=\"og:url\" content=\"%s/c/%s/\">"
                 "<meta property=\"og:image\" content=\"%s/og.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
-                "<link rel=\"stylesheet\" href=\"/styles.css\"></head><body><div class=\"wrap\">"
+                "<link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/responsive.css\"></head><body><div class=\"wrap\">"
                 "<header class=\"mast\"><div class=\"mast-row\"><span class=\"mast-kicker\">GenRank.com 주간 인용 제목지</span><span class=\"mast-date\">%s 주간</span></div>"
                 "<h1 class=\"nameplate\"><a href=\"/\" style=\"text-decoration:none\">AI가 인용한 제목</a></h1>"
                 "<p class=\"tagline\">여섯 AI가 <em>실제로 읽은 글의 제목</em>에서 뽑은 문법으로, 내 글 제목을 짓습니다.</p>"
@@ -368,7 +368,7 @@ def main():
                 "<meta property=\"og:type\" content=\"article\"><meta property=\"og:site_name\" content=\"AI가 인용한 제목\">"
                 "<meta property=\"og:title\" content=\"%s\"><meta property=\"og:description\" content=\"%s\"><meta property=\"og:url\" content=\"%s/q/%s/\">"
                 "<meta property=\"og:image\" content=\"%s/og/q-%s.png\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
-                "<link rel=\"stylesheet\" href=\"/styles.css\"></head><body><div class=\"wrap\">"
+                "<link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/responsive.css\"></head><body><div class=\"wrap\">"
                 "<header class=\"mast\"><div class=\"mast-row\"><span class=\"mast-kicker\">GenRank.com 주간 인용 제목지</span><span class=\"mast-date\">%s 주간</span></div>"
                 "<h1 class=\"nameplate\"><a href=\"/\" style=\"text-decoration:none\">AI가 인용한 제목</a></h1>"
                 "<p class=\"tagline\">여섯 AI가 <em>실제로 읽은 글의 제목</em>에서 뽑은 문법으로, 내 글 제목을 짓습니다.</p>"
