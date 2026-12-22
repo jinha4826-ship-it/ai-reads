@@ -295,3 +295,11 @@ section { margin: 0 0 30px; }
 @media (min-width: 1180px) {
   .nameplate { font-size: 66px; }
 }
+
+/* /design/ 디자인 사양 페이지 */
+.ds-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 10px 0 14px; }
+.ds-sw span { display: block; height: 56px; border: 1px solid var(--ink); }
+.ds-sw b { display: block; font-size: 13px; margin-top: 5px; }
+.ds-sw code { display: block; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.ds-sw em { display: block; font-style: normal; font-size: 11px; color: var(--red); }
+@media (max-width: 640px) { .ds-grid { grid-template-columns: repeat(2, 1fr); } }

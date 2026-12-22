@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17150f"><title>디자인 사양 — AI가 인용한 제목</title>
+<meta name="description" content="「AI가 인용한 제목」의 디자인 사양: 종이 크림·잉크·주홍 5색, 명조(Noto Serif CJK KR 서브셋) 제목과 고딕 본문, 1px 규칙선 지면, 375·480·900·1180px 반응형.">
+<link rel="canonical" href="https://ai-reads.pages.dev/design/"><meta property="og:title" content="디자인 사양 — AI가 인용한 제목"><meta property="og:description" content="색·글꼴·여백·반응형 사양과 배제한 흔한 AI 디자인 요소."><meta property="og:image" content="https://ai-reads.pages.dev/og.png">
+<link rel="stylesheet" href="/styles.css"></head><body><div class="wrap">
+<header class="mast"><div class="mast-row"><span class="mast-kicker">AI가 인용한 제목 · 디자인 사양</span><span class="mast-date">2026-12-20 주간</span></div>
+<h1 class="nameplate">디자인 사양</h1><p class="tagline">활판 인쇄(letterpress) <em>주간 인용 제목지</em> — 색 5개, 글꼴 3계열, 1px 규칙선, 375·480·900·1180px.</p>
+<div class="weekline">적용 화면: <a href="/">첫 화면</a> · <a href="/c/software-social-dating/">/c/software-social-dating/</a> · <a href="/q/dating-apps-ko/">/q/dating-apps-ko/</a></div></header>
+<main class="result"><section class="hero"><p class="kicker">01 — 색 (5색)</p><h2 class="sec-title">색</h2><div class="ds-grid"><div class="ds-sw"><span style="background:#f6f1e6"></span><b>종이 — 배경</b><code>#f6f1e6</code><em>var(--paper)</em></div><div class="ds-sw"><span style="background:#17150f"></span><b>잉크 — 본문·선</b><code>#17150f</code><em>var(--ink)</em></div><div class="ds-sw"><span style="background:#6b6355"></span><b>먹회색 — 보조 글</b><code>#6b6355</code><em>var(--muted)</em></div><div class="ds-sw"><span style="background:#d8cfbc"></span><b>규칙선 — 구분</b><code>#d8cfbc</code><em>var(--rule)</em></div><div class="ds-sw"><span style="background:#c8412b"></span><b>주홍 — 강조·번호·밑줄</b><code>#c8412b</code><em>var(--red)</em></div></div>
+<p class="hero-lede">보라·파랑 그라데이션 없음 · 이모지 아이콘 없음 · 한쪽에 색 띠를 두른 카드 없음 · 빛나는 유리 상자 없음 · 똑같은 카드 격자 대신 규칙선과 여백.</p></section>
+<section class="gram"><p class="kicker">02 — 글꼴 (3계열)</p><h2 class="sec-title">글꼴</h2>
+<p class="hero-lede"><b>명조</b> <code>--serif: "AIC Serif KR"(Noto Serif CJK KR 한국어 서브셋, public/fonts/serif-ko.woff 2.4MB, OFL) → AppleMyungjo → Batang</code> — 이름판 42px(1280px 58px·1180px↑ 66px), 섹션 제목 23px, 제목 3안 25px, 통계 숫자 34px(데스크톱 44px).</p>
+<p class="hero-lede"><b>고딕</b> <code>--sans: Pretendard → Apple SD Gothic Neo → Noto Sans KR</code> — 본문 15.5px·행간 1.62, 보조 12.5px, 칩 13px.</p>
+<p class="hero-lede"><b>고정폭</b> <code>--mono: IBM Plex Mono → ui-monospace → Menlo</code> — 측정 주·개수·태그 10.5~12px, letter-spacing .04~.12em.</p>
+<p class="nameplate" style="font-size:40px;margin:8px 0 0">명조 42px — AI가 인용한 제목</p>
+<p class="idea-title" style="font-size:25px">명조 25px — 데이팅 앱 추천 TOP 5</p></section>
+<section class="titles"><p class="kicker">03 — 여백·선·배치</p><h2 class="sec-title">여백과 선</h2>
+<p class="hero-lede">섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px <code>#d8cfbc</code> · 카드 모서리 반경 0 · 그림자 없음 · 제목 3안 40px 들여쓰기 + ‘가·나·다’ 26px 원형 번호 + 주홍 밑줄 44×3px · 쪽 여백 18px(480px↓ 14px, 900px↑ 28px) · 본문 폭 1120px.</p>
+<ul class="tlist"><li class="titem"><span class="t-link">매주 월요일 새 측정 주 — 저장한 제목의 문법 변화</span><span class="t-meta">mono 10.5px · 먹회색 · 측정 주 2026-12-20 (일)</span><span class="t-tags">주홍 11px 문법 태그 — 추천·TOP · 숫자</span></li></ul></section>
+<section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 4구간</h2>
+<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 통계 2×2, 쪽 여백 14px · 481~899px 1단 · ≥900px 2단 지면(왼쪽 ‘02 내 제목 짓기’ / 오른쪽 ‘04 질문별로 보기’, 문법 2열, 인용 제목 2열) · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
+<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375px 첫 화면</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면</a></p></section>
+<section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
+<footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 데이터 출처: GenRank.com · 측정 주 2026-12-20</p></footer>
+</div></body></html>

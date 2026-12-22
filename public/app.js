@@ -290,8 +290,13 @@
   function overlapInfo(snap) {
     var qrs = (snap && snap.question_results) || [];
     if (!qrs.length) return null;
-    var total = { n: 0, shared: 0 };
-    qrs.forEach(function (q) { var o = ovOf(q); total.n += o.n; total.shared += o.shared; });
+    var total = { n: 0, shared: 0, best: null };
+    qrs.forEach(function (q) {
+      var o = ovOf(q);
+      total.n += o.n; total.shared += o.shared;
+      var r = o.n ? o.shared / o.n : 0;
+      if (!total.best || r > total.best.r) total.best = { n: o.n, shared: o.shared, r: r };
+    });
     total.pct = total.n ? Math.round(total.shared / total.n * 100) : 0;
     total.q = qrs.length;
     return total;
@@ -374,7 +379,7 @@
       + '</dl>'
       + '<p class="hero-week">측정 주 <b>' + esc(week) + ' (일)</b>' + (prevWeek ? ' · 지난주 ' + esc(prevWeek) + ' 대비 새 제목 ' + (ni ? ni.added + '개 · 유지 ' + ni.kept + '개' : '—') : '') + staleNote(week) + '</p>'
       + (top ? '<p class="hero-top">가장 많이 인용된 제목 — “' + esc(top.title) + '” <cite>' + esc(top.domain) + ' · 인용 답변 ' + top.responses + '</cite></p>' : '')
-      + (function () { var ov = overlapInfo(snap); return ov ? '<p class="hero-find"><span class="find-tag">발견</span>질문 ' + ov.q + '개에서 6개 AI가 인용한 제목 ' + ov.n + '개 가운데 <b>두 곳 이상이 함께 인용한 제목은 ' + ov.shared + '개(' + ov.pct + '%)</b>뿐. ' + (100 - ov.pct) + '%는 단 한 AI만 인용한 제목입니다.</p>' : ''; })()
+      + (function () { var ov = overlapInfo(snap); if (!ov) return ''; var ni = state.newInfo; return '<p class="hero-find"><span class="find-tag">발견</span>질문 ' + ov.q + '개에서 6개 AI가 인용한 제목 ' + ov.n + '개 가운데 <b>' + (ov.n - ov.shared) + '개(' + (100 - ov.pct) + '%)는 단 한 AI만 인용</b>했습니다. 가장 겹친 질문에서도 ' + ov.best.n + '개 중 ' + ov.best.shared + '개만 함께 인용됐고' + (ni ? ', 이번 주 인용 제목 ' + state.titles.length + '개 중 ' + ni.added + '개(' + pct(ni.added, state.titles.length) + '%)는 지난주에 없던 새 제목' : '') + '입니다.</p>'; })()
       + '</section>';
   }
 
