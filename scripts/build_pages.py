@@ -174,6 +174,11 @@ def make_design_page(week):
         src = os.path.join(ROOT, "docs", nm)
         if os.path.exists(src):
             shutil.copy(src, os.path.join(d, nm))
+    try:
+        with open(os.path.join(PUBLIC, "responsive.css"), encoding="utf-8") as f:
+            resp_css = f.read()
+    except OSError:
+        resp_css = ""
     sw = [("#f6f1e6", "종이 — 배경", "var(--paper)"), ("#17150f", "잉크 — 본문·선", "var(--ink)"),
           ("#6b6355", "먹회색 — 보조 글", "var(--muted)"), ("#d8cfbc", "규칙선 — 구분", "var(--rule)"),
           ("#c8412b", "주홍 — 강조·번호·밑줄", "var(--red)")]
@@ -198,15 +203,101 @@ def make_design_page(week):
 <section class="titles"><p class="kicker">03 — 여백·선·배치</p><h2 class="sec-title">여백과 선</h2>
 <p class="hero-lede">섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px <code>#d8cfbc</code> · 카드 모서리 반경 0 · 그림자 없음 · 제목 3안 40px 들여쓰기 + ‘가·나·다’ 26px 원형 번호 + 주홍 밑줄 44×3px · 쪽 여백 18px(480px↓ 14px, 900px↑ 28px) · 본문 폭 1120px.</p>
 <ul class="tlist"><li class="titem"><span class="t-link">매주 월요일 새 측정 주 — 저장한 제목의 문법 변화</span><span class="t-meta">mono 10.5px · 먹회색 · 측정 주 2026-12-20 (일)</span><span class="t-tags">주홍 11px 문법 태그 — 추천·TOP · 숫자</span></li></ul></section>
-<section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 4구간</h2>
-<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 통계 2×2, 쪽 여백 14px · 481~899px 1단 · ≥900px 2단 지면(왼쪽 ‘02 내 제목 짓기’ / 오른쪽 ‘04 질문별로 보기’, 문법 2열, 인용 제목 2열) · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
-<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375px 첫 화면</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면</a></p></section>
+<section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 5구간 — 실제 규칙 (public/responsive.css)</h2>
+<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 통계 2×2, 쪽 여백 14px, 1면 헤드라인 29px · 481~899px 1단 · ≥900px 2단 지면(왼쪽 ‘03 내 제목 짓기’ / 오른쪽 ‘04 질문별로 보기’, 문법 2열, 인용 제목 2열, 1면 발견 3열) · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
+<p class="hero-lede">아래는 배포되는 <a href="/responsive.css">/responsive.css</a> 원문 그대로입니다(스타일은 /styles.css, 반응형만 이 파일 — 모든 페이지가 <code>&lt;link rel="stylesheet" href="/responsive.css"&gt;</code>로 부릅니다).</p>
+<pre style="white-space:pre-wrap;word-break:break-word;background:#fffdf7;border:1px solid #d8cfbc;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55">%(css)s</pre>
+<p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
+<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375px 첫 화면</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
 <section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
-<footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 데이터 출처: GenRank.com · 측정 주 %(week)s</p></footer>
+<footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 반응형: <a href="/responsive.css">/responsive.css</a> · 데이터 출처: GenRank.com · 측정 주 %(week)s</p></footer>
 </div></body></html>
-""" % {"base": BASE, "week": esc(week), "sw": sw_html}
+""" % {"base": BASE, "week": esc(week), "sw": sw_html, "css": esc(resp_css)}
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
+
+
+def _q_counts(qindex):
+    out = {}
+    for slug, (key, q) in qindex.items():
+        urls = set()
+        for r in ((q.get("data") or {}).get("responses") or []):
+            for c in (r.get("citations") or []):
+                urls.add(c.get("url") or c.get("title") or c.get("domain"))
+        out[slug] = len(urls)
+    return out
+
+
+def _page_shell(title, desc, canonical, og_image, week, body):
+    return ("<!doctype html>\n<html lang=\"ko\"><head><meta charset=\"utf-8\">"
+            "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+            "<meta name=\"theme-color\" content=\"#17150f\"><title>%s</title><meta name=\"description\" content=\"%s\">"
+            "<link rel=\"canonical\" href=\"%s\">"
+            "<meta property=\"og:type\" content=\"website\"><meta property=\"og:site_name\" content=\"AI가 인용한 제목\">"
+            "<meta property=\"og:title\" content=\"%s\"><meta property=\"og:description\" content=\"%s\"><meta property=\"og:url\" content=\"%s\">"
+            "<meta property=\"og:image\" content=\"%s\"><meta name=\"twitter:card\" content=\"summary_large_image\">"
+            "<link rel=\"stylesheet\" href=\"/styles.css\"><link rel=\"stylesheet\" href=\"/responsive.css\"></head><body><div class=\"wrap\">"
+            "<header class=\"mast\"><div class=\"mast-row\"><span class=\"mast-kicker\">GenRank.com 주간 인용 제목지</span><span class=\"mast-date\">%s 주간</span></div>"
+            "<h1 class=\"nameplate\"><a href=\"/\" style=\"text-decoration:none\">AI가 인용한 제목</a></h1>"
+            "<div class=\"weekline\">출처: <b>GenRank.com</b> · 측정 주 <b>%s (일)</b></div></header>"
+            "<main class=\"result\">%s</main>"
+            "<footer class=\"foot\"><p class=\"foot-src\">데이터 출처: <a href=\"https://www.genrank.com/ko-kr\">GenRank.com</a> 한국어 주간 지수 API v2 · 측정 주 %s</p></footer>"
+            "</div></body></html>\n") % (
+        esc(title), esc(desc), esc(canonical), esc(title), esc(desc), esc(canonical), esc(og_image),
+        esc(week), esc(week), body, esc(week))
+
+
+def make_directory_pages(cats, snaps, qindex, week):
+    """질문 39곳 /q/ · 카테고리 622곳 /c/ 목록 페이지와 첫 화면 footer 의 주소 목록(slot:dirnav)."""
+    qc = _q_counts(qindex)
+    qlinks = "".join(
+        '<li class="titem"><a class="t-link" href="/q/%s/">“%s”</a><span class="t-meta">%s · 이 질문에서 6개 AI가 인용한 제목 %d개</span></li>' % (
+            esc(slug), esc(q.get("text", slug)), esc(snaps[key].get("name", key)), qc[slug])
+        for slug, (key, q) in qindex.items())
+    qbody = ("<section class=\"qs\"><p class=\"kicker\">질문별 주소 %d곳</p><h2 class=\"sec-title\">질문마다 따로 열리는 개별 페이지 <span class=\"sec-sub\">/q/{slug}/ — 질문별로 6개 AI가 인용한 제목 목록을 정적으로 담았습니다</span></h2>"
+             "<ol class=\"tlist\">%s</ol>"
+             "<p class=\"q-sum\"><a class=\"btn-line\" style=\"text-decoration:none\" href=\"/\">← 앱으로 돌아가기</a> · <a href=\"/c/\">카테고리 622곳 주소 →</a></p></section>") % (len(qindex), qlinks)
+    qpage = _page_shell("질문별 주소 %d곳 — 6개 AI가 인용한 제목 | AI가 인용한 제목" % len(qindex),
+                        "대표 6개 카테고리의 질문 %d곳마다 개별 주소 /q/{slug}/ — 질문별로 6개 AI가 실제로 인용한 글 제목 목록. 출처: GenRank.com" % len(qindex),
+                        "%s/q/" % BASE, "%s/og.png" % BASE, week, qbody)
+    os.makedirs(os.path.join(PUBLIC, "q"), exist_ok=True)
+    with open(os.path.join(PUBLIC, "q", "index.html"), "w", encoding="utf-8") as f:
+        f.write(qpage)
+
+    by_parent = {}
+    for c in cats:
+        by_parent.setdefault(c.get("parent") or "", []).append(c)
+    name_of = {c["key"]: c.get("name") or c["key"] for c in cats}
+    groups = []
+    for pkey, lst in sorted(by_parent.items(), key=lambda kv: (-len(kv[1]), name_of.get(kv[0], ""))):
+        if len(lst) < 2 and pkey == "":
+            continue
+        links = "".join('<a href="/c/%s/">%s</a>' % (esc(c["key"]), esc(c.get("name") or c["key"])) for c in lst)
+        groups.append('<div class="dirc"><b>%s</b> <span class="t-meta" style="display:inline">%d곳</span><div class="dirlist">%s</div></div>' % (
+            esc(name_of.get(pkey, "기타")), len(lst), links))
+    cbody = ("<section class=\"titles\"><p class=\"kicker\">카테고리별 주소 %d곳</p><h2 class=\"sec-title\">카테고리마다 따로 열리는 주소 <span class=\"sec-sub\">/c/{key}/ — 대표 6개는 앱 화면 스냅샷, 나머지는 카테고리별 안내 페이지</span></h2>"
+             "%s"
+             "<p class=\"q-sum\"><a class=\"btn-line\" style=\"text-decoration:none\" href=\"/\">← 앱으로 돌아가기</a> · <a href=\"/q/\">질문 39곳 주소 →</a></p></section>") % (len(cats), "".join(groups))
+    cpage = _page_shell("카테고리별 주소 %d곳 — AI가 인용한 제목 | AI가 인용한 제목" % len(cats),
+                        "GenRank.com 한국어 지수 카테고리 %d곳마다 개별 주소 /c/{key}/ — 이번 주 6개 AI가 인용한 글 제목의 문법으로 제목 짓기. 출처: GenRank.com" % len(cats),
+                        "%s/c/" % BASE, "%s/og.png" % BASE, week, cbody)
+    os.makedirs(os.path.join(PUBLIC, "c"), exist_ok=True)
+    with open(os.path.join(PUBLIC, "c", "index.html"), "w", encoding="utf-8") as f:
+        f.write(cpage)
+
+    # 첫 화면 footer 의 <!--slot:dirnav--> 자리에 질문 39곳 링크 전부를 정적으로 박는다
+    ip = os.path.join(PUBLIC, "index.html")
+    if os.path.exists(ip):
+        with open(ip, encoding="utf-8") as f:
+            html = f.read()
+        if "<!--slot:dirnav-->" in html:
+            dirlinks = "".join('<a href="/q/%s/">%s</a>' % (esc(slug), esc(q.get("text", slug))) for slug, (key, q) in qindex.items())
+            block = ('<p class="dirc">질문별 주소 <b>%d곳</b> — 질문마다 따로 열리는 정적 페이지 <a href="/q/">전체 목록 /q/</a> · 카테고리별 주소 <b>%d곳</b> <a href="/c/">전체 목록 /c/</a></p>'
+                     '<div class="dirlist">%s</div>') % (len(qindex), len(cats), dirlinks)
+            html = html.replace("<!--slot:dirnav-->", block)
+            with open(ip, "w", encoding="utf-8") as f:
+                f.write(html)
+    print("directory pages: /q/", len(qindex), "· /c/", len(cats), "· dirnav injected")
 
 
 def main():
@@ -392,9 +483,10 @@ def main():
     print("question pages:", len(qindex))
 
     make_design_page(week)
+    make_directory_pages(cats, snaps, qindex, week)
 
     # 5) sitemap + robots
-    urls = ["%s/" % BASE, "%s/design/" % BASE] + ["%s/c/%s/" % (BASE, c["key"]) for c in cats] + ["%s/q/%s/" % (BASE, s) for s in qindex]
+    urls = ["%s/" % BASE, "%s/q/" % BASE, "%s/c/" % BASE, "%s/design/" % BASE] + ["%s/c/%s/" % (BASE, c["key"]) for c in cats] + ["%s/q/%s/" % (BASE, s) for s in qindex]
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         "  <url><loc>%s</loc></url>\n" % esc(u) for u in urls) + "</urlset>\n"
     with open(os.path.join(PUBLIC, "sitemap.xml"), "w", encoding="utf-8") as f:

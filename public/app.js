@@ -24,6 +24,7 @@
   function mlabel(id) { return MLABEL[id] || String(id || "").split("/").pop() || id; }
 
   var TYPE_KO = { portal: "포털", social: "소셜", community: "커뮤니티", directory: "디렉터리", shopping: "쇼핑", media: "미디어", reference: "레퍼런스", public: "공공", other: "기타" };
+  var TYPE_FULL = { directory: "디렉터리(지도·예약·병원)", other: "기타", portal: "포털", community: "커뮤니티", social: "소셜", media: "미디어", shopping: "쇼핑", public: "공공", reference: "레퍼런스" };
 
   /* 제목 문법 — 이번 주 인용된 페이지 제목에 실제로 나타난 표현을 센다(정규식은 화면 ‘원시값 보기’에도 그대로 적는다). */
   var PATTERNS = [
@@ -50,7 +51,8 @@
   var state = {
     key: BOOT_KEY, snap: null, source: "boot", reqTok: 0,
     kw: "", round: 0, filter: "all", qslug: null, qAll: false, myTitle: "",
-    titles: [], counts: {}, newInfo: null, ideas: [],
+    titles: [], counts: {}, newInfo: null, ideas: [], cardI: 0,
+    findings: (BOOT && BOOT.findings) || null, sourcesSource: "boot", srcTok: 0,
     saved: loadSaved(), stale: null, err: null, searched: null
   };
 
@@ -134,6 +136,7 @@
   /* ───────────────────────── 유틸 ───────────────────────── */
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+  function fmtN(n) { return String(n == null ? "" : n).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
   /* API가 준 페이지 제목에 &amp; 같은 HTML 엔티티가 섞여 있어 한 번 풀어 둔다(표시용) */
   function decodeEnt(s) {
     return String(s == null ? "" : s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&#x27;|&apos;/g, "'").replace(/&nbsp;/g, " ");
@@ -164,16 +167,17 @@
     t.textContent = msg; t.classList.add("on");
     clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("on"); }, 1900);
   }
-  function copyText(s) {
+  function copyText(s, msg) {
+    var ok = msg || "제목을 복사했습니다 — 붙여넣기 하세요";
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(s).then(function () { toast("제목을 복사했습니다 — 붙여넣기 하세요"); }, function () { fallbackCopy(s); });
-    } else { fallbackCopy(s); }
+      navigator.clipboard.writeText(s).then(function () { toast(ok); }, function () { fallbackCopy(s, ok); });
+    } else { fallbackCopy(s, ok); }
   }
-  function fallbackCopy(s) {
+  function fallbackCopy(s, ok) {
     var ta = document.createElement("textarea");
     ta.value = s; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.top = "-1000px";
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand("copy"); toast("제목을 복사했습니다 — 붙여넣기 하세요"); } catch (e) { toast("복사가 막혀 있습니다. 길게 눌러 복사해 주세요"); }
+    try { document.execCommand("copy"); toast(ok || "제목을 복사했습니다 — 붙여넣기 하세요"); } catch (e) { toast("복사가 막혀 있습니다. 길게 눌러 복사해 주세요"); }
     document.body.removeChild(ta);
   }
 
@@ -326,7 +330,7 @@
     state.err = null;
     var prevKey = state.key;
     state.key = snap.key || state.key;
-    if (reset || prevKey !== state.key || !state.kw) { state.kw = snap.name || ""; state.round = 0; state.filter = "all"; state.qslug = null; }
+    if (reset || prevKey !== state.key || !state.kw) { state.kw = snap.name || ""; state.round = 0; state.filter = "all"; state.qslug = null; state.cardI = 0; }
     state.titles = titlesOf(snap);
     state.counts = countPatterns(state.titles);
     state.newInfo = newThisWeek(snap, state.titles);
@@ -371,8 +375,9 @@
     var hasData = !!(snap.citations && (snap.citations.domains || []).length);
     if (!hasData || !total) { root.innerHTML = emptyHTML(name, week); return; }
 
-    root.innerHTML = heroHTML(snap, name, week, total) + savedHTML() + '<div class="duo">' + labHTML() + questionsHTML() + '</div>' + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
+    root.innerHTML = heroHTML(snap, name, week, total) + savedHTML() + '<div class="duo">' + labHTML() + questionsHTML() + '</div>' + cardHTML() + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
     renderChrome();
+    if (window.requestAnimationFrame) window.requestAnimationFrame(redrawCard); else redrawCard();
   }
 
   function heroHTML(snap, name, week, total) {
@@ -383,7 +388,7 @@
     var top = state.titles[0];
     var prevWeek = snap.prev_week_start || (snap.prev_citations && snap.prev_citations.week_start) || "";
     return '<section class="hero" data-cat="' + esc(state.key) + '">'
-      + '<p class="kicker">01 — 이번 주 인용 제목</p>'
+      + '<p class="kicker">02 — 이번 주 인용 제목</p>'
       + '<div class="hero-head"><h2 class="cat-name">' + esc(name) + '</h2>'
       + '<a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com 카테고리 에디션 ↗</a></div>'
       + '<p class="hero-lede">이번 주 6개 AI가 인용한 페이지 가운데 <b>제목이 있는 ' + total + '개</b>를 모았습니다. '
@@ -397,8 +402,338 @@
       + '<p class="hero-week">측정 주 <b>' + esc(week) + ' (일)</b>' + (prevWeek ? ' · 지난주 ' + esc(prevWeek) + ' 대비 새 제목 ' + (ni ? ni.added + '개 · 유지 ' + ni.kept + '개' : '—') : '') + staleNote(week) + '</p>'
       + '<p class="hero-next">' + esc(nextMeasureText()) + ' — 저장한 제목의 문법 개수가 그때 바뀝니다.</p>'
       + (top ? '<p class="hero-top">가장 많이 인용된 제목 — “' + esc(top.title) + '” <cite>' + esc(top.domain) + ' · 인용 답변 ' + top.responses + '</cite></p>' : '')
-      + (function () { var ov = overlapInfo(snap); if (!ov) return ''; var ni = state.newInfo; return '<p class="hero-find"><span class="find-tag">발견</span>질문 ' + ov.q + '개에서 6개 AI가 인용한 제목 ' + ov.n + '개 가운데 <b>' + (ov.n - ov.shared) + '개(' + (100 - ov.pct) + '%)는 단 한 AI만 인용</b>했습니다. 가장 겹친 질문에서도 ' + ov.best.n + '개 중 ' + ov.best.shared + '개만 함께 인용됐고' + (ni ? ', 이번 주 인용 제목 ' + state.titles.length + '개 중 ' + ni.added + '개(' + pct(ni.added, state.titles.length) + '%)는 지난주에 없던 새 제목' : '') + '입니다.</p>'; })()
+      + (function () { var ov = overlapInfo(snap); if (!ov) return ''; var ni = state.newInfo; return '<p class="hero-find"><span class="find-tag">이 카테고리 발견</span>질문 ' + ov.q + '개에서 6개 AI가 인용한 제목 ' + ov.n + '개 가운데 <b>' + (ov.n - ov.shared) + '개(' + (100 - ov.pct) + '%)는 단 한 AI만 인용</b>했습니다. 가장 겹친 질문에서도 ' + ov.best.n + '개 중 ' + ov.best.shared + '개만 함께 인용됐고' + (ni ? ', 이번 주 인용 제목 ' + state.titles.length + '개 중 ' + ni.added + '개(' + pct(ni.added, state.titles.length) + '%)는 지난주에 없던 새 제목' : '') + '입니다.</p>'; })()
       + '</section>';
+  }
+
+  /* ───────────────────────── 01 이번 주 1면 — 교차 카테고리 실측 발견 (findings.json) ───────────────────────── */
+  function frontHTML() {
+    var f = state.findings;
+    if (!f || !f.overlap || !f.churn || !f.sources) return '';
+    var o = f.overlap, ch = f.churn, s = f.sources, g = s.googleOverview, bn = s.blogNaver;
+    var dist = o.dist || {};
+    var top4 = (o.top && o.top.length) ? o.top[0] : null;
+    var otherRange = (s.otherMinPct != null ? s.otherMinPct + '~' + s.otherMaxPct + '%' : '');
+    var bnZero = bn ? bn.zeroLabels.join('·') : '';
+    var bnNonzero = bn ? bn.nonzero.map(function (x) { return x.label + ' ' + fmtN(x.responses); }).join(' · ') : '';
+    var live = state.sourcesSource === 'api' ? ' · 원본 API 응답(/api/sources)으로 방금 다시 계산' : '';
+    var raw = [];
+    raw.push('[발견 1] 겹침 — 질문 ' + o.questions + ' · URL 합집합 ' + o.urls + ' · 1곳만 ' + o.single + ' (' + o.singlePct + '%) · 2곳 ' + (dist['2'] || 0) + ' · 3곳 ' + (dist['3'] || 0) + ' · 4곳 ' + (dist['4'] || 0) + ' · 5곳 이상 ' + o.fivePlus);
+    raw.push('  API: GET /questions/{slug}/results?language=ko → data.responses[6].citations[].url (질문별 고유 URL 합집합, 39개 질문)');
+    raw.push('  4곳 이상 함께 인용: ' + (top4 ? '“' + top4.title + '” ' + top4.domain + ' (' + top4.models + '곳 · ' + top4.question + ')' : '없음'));
+    raw.push('[발견 2] 회전율 — 이번 주 제목 ' + ch.cur + ' · 새 제목 ' + ch.new + ' (' + ch.newPct + '%) · 지난주 제목 ' + ch.prev + ' · 사라진 제목 ' + ch.dropped + ' (' + ch.droppedPct + '%) · 유지 ' + ch.kept);
+    raw.push('  API: GET /categories/{key}/citations?language=ko&limit=50&urls=10 (+ &week=' + f.prev_week_start + ') → domains[].urls[] title 있는 항목, url 기준');
+    raw.push('[발견 3] 네이버 블로그 — GET /sources?language=ko&limit=100 → domains[domain=blog.naver.com]: responses ' + (bn ? bn.responses : '') + ' · questions ' + (bn ? bn.questions : '') + ' · by_model ' + (bn ? bn.byModel.map(function (x) { return x.label + ' ' + x.responses; }).join(', ') : ''));
+    raw.push('[발견 4] 구글 AI 개요 출처 — GET /sources → surfaces[model_id=serpapi/google-ai-overview]: 직전 주 ' + g.prevCited + '/' + g.prevAnswers + ' (' + g.prevPct + '%) → 이번 주 ' + g.cited + '/' + g.answers + ' (' + g.pct + '%) · 다른 5개 AI ' + otherRange);
+    raw.push('[함께] 상위 100개 출처 유형 — ' + s.top100.types.map(function (t) { return t.ko + ' ' + t.domains + '개'; }).join(' · ') + ' · 상위 10개가 상위 100개 응답의 ' + s.top100.top10Pct + '%');
+    raw.push('재현: python3 scripts/findings.py → public/data/findings.json (원시 스냅샷: public/data/snapshots/*.json · public/data/sources.json)');
+    return '<section class="frontpage" aria-label="이번 주 1면">'
+      + '<p class="kicker">01 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(f.week_start) + ' (일) · GenRank.com API v2' + esc(live) + '</span></p>'
+      + '<h2 class="fp-lead">같은 질문, 6개 AI가 인용한 글 <span class="fp-big">' + fmtN(o.urls) + '</span>개 — <em>' + Math.round(o.singlePct) + '%</em>는 단 한 AI만 인용했다</h2>'
+      + '<p class="fp-deck">대표 ' + f.categories + '개 카테고리 · 질문 ' + o.questions + '개에서 6개 AI가 인용한 URL을 세면 <b>' + fmtN(o.urls) + '개</b>. 그중 <b>' + fmtN(o.single) + '개(' + o.singlePct.toFixed(1) + '%)</b>는 한 AI만 인용했고, 2곳 이상이 함께 인용한 글은 ' + o.shared + '개(' + o.sharedPct.toFixed(1) + '%) — 3곳 ' + (dist['3'] || 0) + '개 · 4곳 ' + (dist['4'] || 0) + '개 · 5곳 이상 <b>' + o.fivePlus + '개</b>. 질문 하나당 평균 ' + o.avgPerQ + '개.</p>'
+      + '<ol class="fp-list">'
+      + '<li class="fp-item"><span class="fp-num">' + Math.round(ch.droppedPct) + '%</span><div><h3 class="fp-h">지난주 인용 제목 ' + ch.prev + '개 중 ' + ch.dropped + '개가 1주 만에 사라졌다</h3>'
+      + '<p class="fp-p">이번 주 6개 카테고리 인용 제목은 ' + ch.cur + '개. 그중 <b>' + ch.new + '개(' + ch.newPct + '%)</b>가 지난주(' + esc(f.prev_week_start) + ')에 없던 새 제목이고, 지난주 ' + ch.prev + '개 중 <b>' + ch.dropped + '개(' + ch.droppedPct + '%)</b>는 이번 주 목록에서 빠졌습니다. AI가 인용하는 제목의 수명은 1주입니다.</p></div></li>'
+      + '<li class="fp-item"><span class="fp-num">' + (bn && bn.zeroLabels.length ? '0건' : '—') + '</span><div><h3 class="fp-h">네이버 블로그 인용 ' + (bn ? fmtN(bn.responses) : '') + '건 — ' + esc(bnZero) + '는 0건</h3>'
+      + '<p class="fp-p">한국어 지수 전체에서 가장 많이 인용된 출처는 <b>blog.naver.com</b>(답변 ' + (bn ? fmtN(bn.responses) : '') + '개 · 질문 ' + (bn ? fmtN(bn.questions) : '') + '개). 그 ' + (bn ? fmtN(bn.responses) : '') + '건은 전부 ' + esc(bnNonzero) + ' — ' + esc(bnZero) + '는 0건입니다.</p></div></li>'
+      + '<li class="fp-item"><span class="fp-num">' + g.missedPct + '%</span><div><h3 class="fp-h">구글 AI 개요는 답변 5개 중 1개꼴로 출처를 달지 않았다</h3>'
+      + '<p class="fp-p">이번 주 구글 AI 개요 답변 ' + fmtN(g.answers) + '개 중 <b>' + fmtN(g.missed) + '개(' + g.missedPct + '%)</b>에 출처가 없습니다. 지난주 ' + g.prevMissedPct + '%(' + fmtN(g.prevCited) + '/' + fmtN(g.prevAnswers) + ')에서 두 배 넘게 늘었고, 다른 5개 AI는 ' + otherRange + '가 출처를 달았습니다.</p></div></li>'
+      + '</ol>'
+      + '<p class="fp-foot">함께 보기 — 인용 상위 100개 출처 중 <b>' + (s.top100.types[0] ? s.top100.types[0].domains : 0) + '개</b>가 ' + esc(s.top100.types[0] ? s.top100.types[0].ko : '') + ' · 포털 ' + (s.top100.types.filter(function (t) { return t.type === 'portal'; })[0] || {}).domains + '개 · 상위 10개 출처가 상위 100개 응답의 ' + s.top100.top10Pct + '%</p>'
+      + '<details class="raw fp-raw"><summary>이번 주 1면 수치의 API 원시값 보기 (검증용)</summary><pre>' + esc(raw.join('\n')) + '</pre></details>'
+      + '</section>';
+  }
+  function renderFront() {
+    var box = $('front');
+    if (!box) return;
+    box.innerHTML = frontHTML();
+  }
+
+  /* /api/sources 응답(원본 /sources JSON)에서 화면 수치를 클라이언트에서 다시 계산 — findings.py 와 같은 식 */
+  function computeSources(cur, prev) {
+    var surfaces = (cur && cur.surfaces) || [];
+    function sum(arr, k) { return arr.reduce(function (a, x) { return a + (x[k] || 0); }, 0); }
+    function p1(a, b) { return b ? Math.round(a / b * 1000) / 10 : 0; }
+    var asked = sum(surfaces, 'asked'), answers = sum(surfaces, 'answers'), cited = sum(surfaces, 'cited_answers');
+    var ps = (prev && prev.surfaces) || [];
+    var models = surfaces.map(function (x) {
+      return { id: x.model_id, label: mlabel(x.model_id), asked: x.asked, answers: x.answers, cited: x.cited_answers, pct: p1(x.cited_answers || 0, x.answers || 0) };
+    });
+    var gai = null;
+    models.forEach(function (m) {
+      if (m.id === 'serpapi/google-ai-overview') {
+        var pm = ps.filter(function (x) { return x.model_id === m.id; })[0];
+        gai = { label: m.label, answers: m.answers, cited: m.cited, pct: m.pct, missed: (m.answers || 0) - (m.cited || 0), missedPct: Math.round((100 - m.pct) * 10) / 10,
+          prevAnswers: pm ? pm.answers : null, prevCited: pm ? pm.cited_answers : null,
+          prevPct: pm ? p1(pm.cited_answers || 0, pm.answers || 0) : null,
+          prevMissedPct: pm ? Math.round((100 - p1(pm.cited_answers || 0, pm.answers || 0)) * 10) / 10 : null };
+      }
+    });
+    var others = models.filter(function (m) { return m.id !== 'serpapi/google-ai-overview' && m.pct; }).map(function (m) { return m.pct; });
+    var domains = (cur && cur.domains) || [];
+    var blog = domains.filter(function (x) { return x.domain === 'blog.naver.com'; })[0];
+    var blogObj = null;
+    if (blog) {
+      var bm = (blog.by_model || []).map(function (m) { return { id: m.model_id, label: mlabel(m.model_id), responses: m.responses || 0 }; });
+      blogObj = { domain: blog.domain, type: blog.type, responses: blog.responses, questions: blog.questions, byModel: bm,
+        zeroLabels: bm.filter(function (x) { return !x.responses; }).map(function (x) { return x.label; }),
+        nonzero: bm.filter(function (x) { return x.responses; }) };
+    }
+    var tcount = {}, tresp = {};
+    domains.forEach(function (x) { var t = x.type || 'other'; tcount[t] = (tcount[t] || 0) + 1; tresp[t] = (tresp[t] || 0) + (x.responses || 0); });
+    var types = Object.keys(tcount).map(function (t) { return { type: t, ko: TYPE_FULL[t] || t, domains: tcount[t], responses: tresp[t] }; })
+      .sort(function (a, b) { return b.responses - a.responses; });
+    var totalResp = domains.reduce(function (a, x) { return a + (x.responses || 0); }, 0);
+    var top10 = domains.slice(0, 10).reduce(function (a, x) { return a + (x.responses || 0); }, 0);
+    var cd = {}, pd = {}, same = 0;
+    domains.forEach(function (x) { cd[x.domain] = 1; });
+    ((prev && prev.domains) || []).forEach(function (x) { pd[x.domain] = 1; });
+    Object.keys(cd).forEach(function (d) { if (pd[d]) same++; });
+    return { scope: cur.scope, surfaces: surfaces.length, asked: asked, answers: answers, cited: cited, citedPct: p1(cited, answers),
+      prevCitedPct: prev ? p1(sum(ps, 'cited_answers'), sum(ps, 'answers')) : null, models: models, googleOverview: gai,
+      otherMinPct: others.length ? Math.min.apply(null, others) : null, otherMaxPct: others.length ? Math.max.apply(null, others) : null,
+      blogNaver: blogObj, top100: { domains: domains.length, responses: totalResp, top10Pct: p1(top10, totalResp), types: types },
+      top100New: prev ? (Object.keys(cd).length - same) : null, top100Same: prev ? same : null };
+  }
+  function refreshSources() {
+    var tok = ++state.srcTok;
+    fetch('/api/sources', { headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (tok !== state.srcTok || !j || !j.ok || !j.current) return;
+        if (!state.findings || j.week_start !== state.findings.week_start) return; // 새 측정 주는 refresh_week.sh 뒤에 반영
+        state.findings.sources = computeSources(j.current, j.prev);
+        state.sourcesSource = 'api';
+        renderFront();
+      })
+      .catch(function () { /* 실패하면 정적 findings 유지 */ });
+  }
+
+  /* ───────────────────────── 05 내 제목 1면 카드 (canvas 1080×1350 → PNG) ───────────────────────── */
+  function cardIdx() {
+    var n = (state.ideas || []).length;
+    if (!n) return 0;
+    return (state.cardI >= 0 && state.cardI < n) ? state.cardI : 0;
+  }
+  function cardIdea() { var a = state.ideas || []; return a.length ? a[cardIdx()] : null; }
+
+  function ctxWrap(ctx, text, maxW) {
+    var words = String(text || '').split(' ');
+    var lines = [], cur = '';
+    words.forEach(function (w) {
+      var t = (cur + ' ' + w).trim();
+      if (ctx.measureText(t).width <= maxW || !cur) {
+        if (ctx.measureText(t).width > maxW && !cur) {
+          var piece = '';
+          for (var i = 0; i < w.length; i++) {
+            if (ctx.measureText(piece + w[i]).width <= maxW || !piece) piece += w[i];
+            else { lines.push(piece); piece = w[i]; }
+          }
+          cur = piece;
+        } else cur = t;
+      } else { lines.push(cur); cur = w; }
+    });
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function cardHTML() {
+    var ideas = state.ideas || [];
+    if (!ideas.length) return '';
+    var ci = cardIdx();
+    var roman = ['가', '나', '다'];
+    var chips = ideas.map(function (x, i) {
+      return '<button type="button" class="chip' + (i === ci ? ' on' : '') + '" data-act="card-pick" data-i="' + i + '">' + roman[i] + '안 — ' + esc(x.title) + '</button>';
+    }).join('');
+    return '<section class="cardsec" id="card">'
+      + '<p class="kicker">05 — 내 제목 1면 카드</p>'
+      + '<h2 class="sec-title">고른 제목을 <em class="accent">신문 1면</em>으로 뽑아 <span class="sec-sub">PNG 1080×1350 · 블로그 대표 이미지·인스타그램·스레드용</span></h2>'
+      + '<div class="card-grid"><div class="card-preview"><canvas id="cardCanvas" width="1080" height="1350" aria-label="내 제목 1면 카드 미리보기"></canvas></div>'
+      + '<div class="card-side"><div class="chips card-pick">' + chips + '</div>'
+      + '<p class="card-note">가·나·다 중 고른 제목이 1면 헤드라인이 됩니다. 이번 주 인용 제목 수치, 이 제목이 쓴 문법, 실제 인용 예, 이번 주 발견을 한 장에 담습니다. 사진·외부 라이브러리 없이 브라우저 캔버스로 그립니다.</p>'
+      + '<div class="card-acts"><button type="button" class="btn-solid" data-act="card-download">1면 카드 PNG 내려받기</button>'
+      + '<button type="button" class="btn-line" data-act="card-share">공유하기</button></div>'
+      + '<p class="card-file">파일 ai-reads-1myeon.png · 1080×1350(4:5) · 텍스트를 고치면 카드도 바로 바뀝니다</p>'
+      + '</div></div></section>';
+  }
+
+  function drawCard() {
+    var cv = $('cardCanvas');
+    if (!cv || !state.snap) return;
+    var it = cardIdea();
+    if (!it) return;
+    var W = 1080, H = 1350;
+    if (cv.width !== W) cv.width = W;
+    if (cv.height !== H) cv.height = H;
+    var ctx = cv.getContext('2d');
+    if (!ctx) return;
+    var SERIF = '"AIC Serif KR","Noto Serif CJK KR","Noto Serif KR","AppleMyungjo","Nanum Myeongjo",Batang,Georgia,serif';
+    var SANS = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","NanumGothic","Malgun Gothic",system-ui,sans-serif';
+    var MONO = '"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+    var PAPER = '#f6f1e6', INK = '#17150f', MUTED = '#6b6355', RULE = '#d8cfbc', RED = '#c8412b';
+    function F(w, sz, fam) { ctx.font = w + ' ' + sz + 'px ' + fam; }
+    function rule(yy, col, lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(X, yy); ctx.lineTo(W - X, yy); ctx.stroke(); }
+    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = INK; ctx.fillRect(0, 0, W, 24);
+    var X = 72, CW = W - 144, y = 78, i;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    F(700, 22, SANS); ctx.fillStyle = INK;
+    ctx.fillText('GENRANK.COM 주간 인용 제목지', X, y);
+    F(400, 20, MONO); ctx.fillStyle = MUTED; ctx.textAlign = 'right';
+    ctx.fillText(isoWeek(state.snap.week_start) + ' · ' + state.snap.week_start + ' 측정', W - X, y);
+    ctx.textAlign = 'left';
+    rule(y + 18, INK, 3);
+    y += 76;
+    F(700, 25, SANS); ctx.fillStyle = RED; ctx.fillText('내 제목이 오늘의 1면', X, y);
+    y += 34;
+
+    /* 헤드라인 — 제목 3안 중 고른 것. 2줄 안에 들어오게 글자 크기를 줄이고, 2줄은 균형 있게 나눈다 */
+    var title = it.title || '';
+    function balanced(txt, maxW) {
+      var ws = String(txt).split(' ').filter(function (x) { return x; });
+      if (ws.length < 2) return null;
+      var best = null;
+      for (var bk = 1; bk < ws.length; bk++) {
+        var l1 = ws.slice(0, bk).join(' '), l2 = ws.slice(bk).join(' ');
+        var w1 = ctx.measureText(l1).width, w2 = ctx.measureText(l2).width;
+        if (w1 <= maxW && w2 <= maxW) {
+          var mm = Math.max(w1, w2);
+          if (!best || mm < best.m) best = { m: mm, lines: [l1, l2] };
+        }
+      }
+      return best ? best.lines : null;
+    }
+    var size = 104, lines = null;
+    while (size >= 52) {
+      F(700, size, SERIF);
+      var fullw = ctxWrap(ctx, title, CW);
+      if (fullw.length <= 2) {
+        lines = (fullw.length === 2 ? balanced(title, CW) : null) || fullw;
+        break;
+      }
+      size -= 4;
+    }
+    if (!lines) { size = 52; F(700, size, SERIF); lines = ctxWrap(ctx, title, CW).slice(0, 4); }
+    F(700, size, SERIF); ctx.fillStyle = INK;
+    lines.forEach(function (ln) { y += Math.round(size * 0.98); ctx.fillText(ln, X, y); });
+    y += 34;
+    ctx.fillStyle = RED; ctx.fillRect(X, y, 150, 10);
+    y += 46;
+
+    /* 덱 — 문법 */
+    var total = state.titles.length;
+    var gl = it.match.map(function (id) { return GRAM_BY[id] ? GRAM_BY[id].label : id; }).join(', ');
+    F(400, 33, SERIF); ctx.fillStyle = '#2c2820';
+    ctxWrap(ctx, '이번 주 6개 AI가 실제로 인용한 제목 ' + total + '개에서 뽑은 문법 — ' + gl, CW).slice(0, 2).forEach(function (ln) { y += 43; ctx.fillText(ln, X, y); });
+    y += 34;
+    rule(y, RULE, 2);
+    y += 50;
+
+    /* 이번 주 인용 제목 수치 4개 */
+    F(700, 20, SANS); ctx.fillStyle = MUTED; ctx.textAlign = 'left';
+    ctx.fillText('이번 주 인용 제목 · ' + (state.snap.name || ''), X, y);
+    y += 22;
+    var stats = [['인용 제목', String(total)], ['숫자 든 제목', pct(state.counts.num, total) + '%'], ['연도·최신', pct(state.counts.year, total) + '%'], ['이번 주 새 제목', state.newInfo ? String(state.newInfo.added) : '—']];
+    var colW = CW / 4;
+    stats.forEach(function (st, k) {
+      F(400, 18, MONO); ctx.fillStyle = MUTED; ctx.fillText(st[0], X + colW * k, y + 28);
+      F(700, 54, SERIF); ctx.fillStyle = INK; ctx.fillText(st[1], X + colW * k, y + 88);
+    });
+    y += 108;
+    rule(y, RULE, 2);
+    y += 46;
+
+    /* 이 제목이 쓴 문법 */
+    F(700, 20, SANS); ctx.fillStyle = MUTED; ctx.fillText('이 제목이 쓴 문법', X, y);
+    y += 36;
+    var gchips = it.match.map(function (id) { var g = GRAM_BY[id]; var c = state.counts[id] || 0; return g.label + ' ' + c + '개 ' + pct(c, total) + '%'; }).join(' · ');
+    F(400, 30, SERIF); ctx.fillStyle = INK;
+    ctxWrap(ctx, gchips || '문법 없음', CW).slice(0, 2).forEach(function (ln) { y += 40; ctx.fillText(ln, X, y); });
+    y += 30;
+
+    /* 실제 인용 예 */
+    if (it.example) {
+      rule(y, RULE, 2);
+      y += 44;
+      F(700, 20, SANS); ctx.fillStyle = MUTED; ctx.fillText('실제 인용 예 — AI가 정말 인용한 제목', X, y);
+      y += 38;
+      F(400, 30, SERIF); ctx.fillStyle = INK;
+      ctxWrap(ctx, '“' + it.example.title + '”', CW).slice(0, 2).forEach(function (ln) { y += 40; ctx.fillText(ln, X, y); });
+      y += 30;
+      F(400, 19, MONO); ctx.fillStyle = MUTED;
+      ctx.fillText(it.example.domain + ' · 인용 답변 ' + it.example.responses, X, y);
+      y += 26;
+    }
+
+    /* 이번 주 발견 한 줄 */
+    var f = state.findings;
+    if (f && f.overlap && f.churn) {
+      rule(y, RULE, 2);
+      y += 46;
+      var tag = '이번 주 발견';
+      F(700, 19, SANS); var tw = ctx.measureText(tag).width + 24;
+      ctx.fillStyle = RED; ctx.fillRect(X, y - 24, tw, 32);
+      ctx.fillStyle = PAPER; ctx.fillText(tag, X + 12, y);
+      ctx.fillStyle = INK; F(500, 23, SANS);
+      var ftxt = '같은 질문에 6개 AI가 인용한 글 ' + fmtN(f.overlap.urls) + '개 중 ' + fmtN(f.overlap.single) + '개(' + f.overlap.singlePct + '%)는 단 한 AI만 인용했습니다.';
+      var fl = ctxWrap(ctx, ftxt, CW - tw - 16);
+      fl.slice(0, 2).forEach(function (ln, k) { ctx.fillText(ln, X + tw + 16, y + k * 30); });
+      y += (Math.min(fl.length, 2) - 1) * 30 + 26;
+      F(400, 22, SANS); ctx.fillStyle = '#3a342a';
+      F(400, 22, SANS);
+      ctx.fillText('지난주 인용 제목 ' + f.churn.prev + '개 중 ' + f.churn.dropped + '개(' + Math.round(f.churn.droppedPct) + '%)가 1주 만에 사라졌습니다.', X, y);
+      y += 22;
+    }
+
+    /* 꼬리 */
+    rule(H - 88, INK, 2);
+    F(400, 19, SANS); ctx.fillStyle = MUTED;
+    ctx.fillText('데이터 출처: GenRank.com 한국어 주간 지수 API v2 · 측정 주 ' + state.snap.week_start, X, H - 52);
+    F(400, 19, MONO); ctx.fillStyle = INK; ctx.textAlign = 'right';
+    ctx.fillText('ai-reads.pages.dev', W - X, H - 52);
+    ctx.textAlign = 'left';
+  }
+  function redrawCard() { try { drawCard(); } catch (e) { /* 캔버스 미지원은 조용히 무시 */ } }
+  function syncCard() {
+    if (!$('cardCanvas')) return;
+    var picks = document.querySelectorAll('.card-pick .chip');
+    for (var k = 0; k < picks.length; k++) {
+      var b = picks[k];
+      if (state.ideas[k]) b.textContent = ['가', '나', '다'][k] + '안 — ' + state.ideas[k].title;
+      b.className = 'chip' + (k === cardIdx() ? ' on' : '');
+    }
+    redrawCard();
+  }
+  function downloadCard() {
+    var cv = $('cardCanvas');
+    if (!cv) return;
+    redrawCard();
+    function save(blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ai-reads-1myeon.png';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+      toast('1면 카드 PNG(1080×1350)를 내려받았습니다 — 블로그 대표 이미지·SNS에 올려 보세요');
+    }
+    try {
+      if (cv.toBlob) cv.toBlob(function (blob) { if (blob) save(blob); else toast('카드를 저장하지 못했습니다'); }, 'image/png');
+      else { var a2 = document.createElement('a'); a2.href = cv.toDataURL('image/png'); a2.download = 'ai-reads-1myeon.png'; a2.click(); }
+    } catch (e) { toast('이 브라우저에서는 카드 저장이 막혀 있습니다 — 길게 눌러 저장해 주세요'); }
+  }
+  function shareCard() {
+    var it = cardIdea();
+    if (!it) return;
+    var f = state.findings;
+    var fact = (f && f.overlap) ? ('이번 주 1면: 같은 질문에 6개 AI가 인용한 글 ' + fmtN(f.overlap.urls) + '개 중 ' + fmtN(f.overlap.single) + '개(' + f.overlap.singlePct + '%)는 단 한 AI만 인용') : 'AI가 실제로 인용한 글 제목의 문법으로 지은 제목';
+    var text = 'AI가 실제로 인용한 제목 문법으로 지은 내 글 제목 — “' + it.title + '” · ' + fact + ' (GenRank.com)';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'AI가 인용한 제목 — 내 제목 1면', text: text, url: BASE + '/' }).then(function () { toast('공유 창을 열었습니다'); }, function () { /* 사용자가 취소 */ });
+        return;
+      } catch (e) { /* 아래 복사로 대체 */ }
+    }
+    copyText(text + ' ' + BASE + '/', '공유 문구와 주소를 복사했습니다 — 붙여넣기 하세요');
   }
 
   function savedHTML() {
@@ -444,6 +779,7 @@
         + '<button type="button" data-act="copy" data-i="' + i + '">제목 복사</button>'
         + '<button type="button" data-act="ics" data-i="' + i + '">발행 캘린더 (.ics)</button>'
         + '<button type="button" data-act="save" data-i="' + i + '">' + (isSaved(it.title) ? '저장됨 ✓' : '제목 저장') + '</button>'
+        + '<button type="button" data-act="card" data-i="' + i + '">1면 카드</button>'
         + '</div></article>';
     }).join('');
   }
@@ -463,7 +799,7 @@
 
   function labHTML() {
     return '<section class="lab" id="lab">'
-      + '<p class="kicker">02 — 내 제목 짓기</p>'
+      + '<p class="kicker">03 — 내 제목 짓기</p>'
       + '<h2 class="sec-title">주제어를 넣으면, 이번 주 인용 제목의 문법으로 <em class="accent">제목 3안</em></h2>'
       + '<div class="kw-row"><label for="kw">내 글 주제어</label>'
       + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="예: 소개팅 앱">'
@@ -491,7 +827,7 @@
         + '</li>';
     }).join('');
     return '<section class="gram" id="gram">'
-      + '<p class="kicker">03 — 이번 주 인용 제목의 문법</p>'
+      + '<p class="kicker">06 — 이번 주 인용 제목의 문법</p>'
       + '<h2 class="sec-title">인용 제목 ' + total + '개가 쓰는 문법 <span class="sec-sub">제목 하나가 여러 문법에 걸칠 수 있습니다 · 분모는 제목 있는 인용 페이지 ' + total + '개</span></h2>'
       + '<ol class="gram-list">' + rows + '</ol></section>';
   }
@@ -539,7 +875,7 @@
         + '</li>';
     }).join('');
     return '<section class="titles" id="titles">'
-      + '<p class="kicker">05 — 인용 제목 전체</p>'
+      + '<p class="kicker">07 — 인용 제목 전체</p>'
       + '<h2 class="sec-title">이번 주 6개 AI가 실제로 인용한 글 제목 ' + total + '개 <span class="sec-sub">제목을 누르면 원문이 열립니다 · 상위 50개 인용 도메인의 페이지 기준</span></h2>'
       + '<div class="chips tfilter">' + chips + '</div>'
       + '<ol class="tlist">' + items + '</ol>'
@@ -588,7 +924,7 @@
   function goCategory(key) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(key)) return;
     if (key === state.key && state.snap) return;
-    state.key = key; state.snap = null; state.source = "boot"; state.kw = ""; state.round = 0; state.filter = "all"; state.qslug = null; state.err = null;
+    state.key = key; state.snap = null; state.source = "boot"; state.kw = ""; state.round = 0; state.filter = "all"; state.qslug = null; state.err = null; state.cardI = 0;
     if (history.replaceState) { try { history.replaceState(null, "", "/?cat=" + encodeURIComponent(key)); } catch (e) { /* 무시 */ } }
     renderChrome();
     $("result").innerHTML = '<section class="empty"><p class="kicker">불러오는 중</p><p class="hero-lede">‘' + esc(key) + '’ 카테고리의 이번 주 인용 제목을 불러옵니다…</p></section>';
@@ -608,6 +944,15 @@
     var i = parseInt(el.getAttribute("data-i") || "-1", 10);
     if (act === "copy") { if (state.ideas[i]) copyText(state.ideas[i].title); }
     else if (act === "ics") { if (state.ideas[i]) icsFor(state.ideas[i].title, state.snap.name || state.key); }
+    else if (act === "card") {
+      if (state.ideas[i]) {
+        state.cardI = i; render();
+        var cs = $("card"); if (cs && cs.scrollIntoView) cs.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+    else if (act === "card-pick") { state.cardI = i; render(); }
+    else if (act === "card-download") { downloadCard(); }
+    else if (act === "card-share") { shareCard(); }
     else if (act === "save") {
       var it = state.ideas[i]; if (!it) return;
       if (isSaved(it.title)) { state.saved = state.saved.filter(function (s) { return s.title !== it.title; }); toast("저장을 풀었습니다"); }
@@ -624,6 +969,7 @@
       state.round++;
       state.ideas = buildIdeas();
       var box = $("ideas"); if (box) box.innerHTML = ideasHTML();
+      syncCard();
     }
     else if (act === "qall") { state.qAll = !state.qAll; render(); }
     else if (act === "retry") { refresh(); }
@@ -634,6 +980,7 @@
       state.kw = ev.target.value;
       state.ideas = buildIdeas();
       var box = $("ideas"); if (box) box.innerHTML = ideasHTML();
+      syncCard();
     }
     if (ev.target && ev.target.id === "myTitle") {
       state.myTitle = ev.target.value;
@@ -669,6 +1016,8 @@
   /* ───────────────────────── 시작 ───────────────────────── */
   function init() {
     state.key = routeKey();
+    if (BOOT && BOOT.findings) state.findings = BOOT.findings;
+    renderFront();
     if (BOOT && BOOT.snapshots && BOOT.snapshots[state.key]) {
       state.source = "boot";
       state.snap = BOOT.snapshots[state.key];
@@ -684,6 +1033,13 @@
       renderChrome();
     }
     refresh();
+    refreshSources();
+    if (document.fonts && document.fonts.load) {
+      try {
+        document.fonts.load('700 80px "AIC Serif KR"').then(redrawCard, function () {});
+        if (document.fonts.ready) document.fonts.ready.then(redrawCard, function () {});
+      } catch (e) { /* 무시 */ }
+    }
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);

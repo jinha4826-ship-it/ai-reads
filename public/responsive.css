@@ -26,11 +26,12 @@
 @media (min-width: 900px) {
   body { font-size: 16px; }
   .wrap { padding: 0 28px 56px; }
-  .mast { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "row row" "name date" "tag tag" "week week" "how how"; column-gap: 24px; }
+  .mast { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "row row" "name date" "tag tag" "week week" "nav nav" "how how"; column-gap: 24px; }
   .mast-row { grid-area: row; }
   .nameplate { grid-area: name; font-size: 58px; margin: 12px 0 2px; }
   .tagline { grid-area: tag; font-size: 18px; max-width: 44em; margin-top: 2px; }
   .weekline { grid-area: week; }
+  .mastnav { grid-area: nav; }
   .howto { grid-area: how; }
   .picker { flex-direction: row; align-items: center; gap: 14px; margin-top: 16px; }
   .picker .chips { flex: 1 1 auto; }
@@ -44,7 +45,7 @@
 
   /* 데스크톱 지면: 왼쪽 = 제목 짓기 / 오른쪽 = 문법·질문, 아래 = 전체 목록 2단 */
   .result { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
-  .result > .hero, .result > .saved, .result > .duo, .result > .gram, .result > .titles, .result > .raw, .result > .src-links, .result > .empty { grid-column: 1 / -1; }
+  .result > .hero, .result > .saved, .result > .duo, .result > .cardsec, .result > .gram, .result > .titles, .result > .raw, .result > .src-links, .result > .empty { grid-column: 1 / -1; }
   .duo { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
   .duo > .lab { border-right: 1px solid var(--rule-2); padding-right: 32px; }
   .duo > .qs { padding-left: 0; }
@@ -64,3 +65,24 @@
 
 @media (max-width: 640px) { .ds-grid { grid-template-columns: repeat(2, 1fr); } }
 
+
+/* 이번 주 1면 · 1면 카드 · 주소 목록 — 좁은 화면 */
+@media (max-width: 899px) {
+  .fp-list { grid-template-columns: 1fr; }
+  .fp-item { border-top: 1px solid var(--rule-2); padding: 9px 0 10px; }
+  .fp-item:first-child { border-top: 2px solid var(--ink); }
+  .card-grid { grid-template-columns: 1fr; }
+  .card-preview { width: 100%; max-width: 420px; }
+}
+@media (max-width: 480px) {
+  .fp-lead { font-size: 29px; }
+  .fp-deck { font-size: 14px; }
+  .fp-num { font-size: 30px; min-width: 72px; }
+  .fp-h { font-size: 16px; }
+  .fp-p { font-size: 13px; }
+  .mastnav { font-size: 12px; gap: 4px 10px; }
+}
+@media (min-width: 900px) {
+  .fp-lead { font-size: 46px; }
+  .cardsec .sec-title { max-width: 46em; }
+}

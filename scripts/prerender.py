@@ -23,7 +23,7 @@ PUBLIC = os.path.join(ROOT, "public")
 TEMPLATE = os.path.join(ROOT, "scripts", "index.template.html")
 OUT = os.path.join(PUBLIC, "index.html")
 
-SLOTS = ["weekline", "repChips", "result"]
+SLOTS = ["weekline", "front", "repChips", "result"]
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):

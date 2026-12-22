@@ -10,7 +10,9 @@
   public/data/models.json            6개 AI 모델 표시 정보
   public/data/meta.json              최근 측정 주 완료 상태(/runs)
   public/data/snapshots/{key}.json   대표 카테고리 6개의 citations·지난주 citations·questions
-  public/data/bootstrap.js            첫 페인트 즉시 렌더용 기본 카테고리 스냅샷+모델+측정 주 (build_bootstrap.py)
+  public/data/sources.json           GET /sources?language=ko&limit=100 이번 주 + 직전 주 (fetch_sources.py)
+  public/data/findings.json          ‘이번 주 1면’ 교차 카테고리 실측 발견 (findings.py)
+  public/data/bootstrap.js            첫 페인트 즉시 렌더용 기본 카테고리 스냅샷+모델+측정 주+발견 (build_bootstrap.py)
 """
 import json
 import os
@@ -211,6 +213,20 @@ def main():
         add_qresults.main()
     except Exception as e:
         print("question_results 실패:", e, file=sys.stderr)
+
+    # 4-3) 한국어 지수 전체 출처(/sources?language=ko&limit=100) 이번 주 + 직전 주
+    try:
+        import fetch_sources
+        fetch_sources.main()
+    except Exception as e:
+        print("sources 실패:", e, file=sys.stderr)
+
+    # 4-4) ‘이번 주 1면’ 발견 계산 (대표 6개 카테고리 스냅샷 + sources.json)
+    try:
+        import findings
+        findings.main()
+    except Exception as e:
+        print("findings 실패:", e, file=sys.stderr)
 
     # 5) 첫 페인트 즉시 렌더용 부트 파일 갱신 (public/data/bootstrap.js)
     try:

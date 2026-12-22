@@ -45,6 +45,9 @@ export default {
       if (url.pathname === "/api/meta") {
         return await handleMeta(env, ctx);
       }
+      if (url.pathname === "/api/sources") {
+        return await handleSources(env, ctx, url);
+      }
       const m = url.pathname.match(/^\/api\/category\/([^/]+)$/);
       if (m) {
         return await handleCategory(decodeURIComponent(m[1]), request, env, ctx, url);
@@ -525,6 +528,75 @@ async function handleCategory(key, request, env, ctx, url) {
     ctx.waitUntil(kv.put(kvKey, JSON.stringify(newEntry), { expirationTtl: KV_TTL }).catch(() => {}));
   }
   return okResponse(payload, { cacheState: usedLive ? "MISS" : "REVALIDATED", ctx, cache, cacheKey });
+}
+
+/* ───────────────────────── /api/sources (한국어 지수 전체 출처) ───────────────────────── */
+
+/** GET /sources?language=ko&limit=100 원본 응답에서 화면에 쓰는 값만 그대로 옮긴다 */
+function trimSources(d) {
+  return {
+    week_start: d.week_start || null,
+    scope: d.scope || null,
+    surfaces: (d.surfaces || []).map((s) => ({
+      model_id: s.model_id, asked: s.asked, answers: s.answers, cited_answers: s.cited_answers,
+    })),
+    types: (d.types || []).map((t) => ({
+      type: t.type,
+      by_model: (t.by_model || []).map((m) => ({ model_id: m.model_id, responses: m.responses, questions: m.questions })),
+    })),
+    domains: (d.domains || []).map((x) => ({
+      domain: x.domain, type: x.type, responses: x.responses, questions: x.questions,
+      by_model: (x.by_model || []).map((m) => ({ model_id: m.model_id, responses: m.responses, questions: m.questions })),
+    })),
+  };
+}
+
+async function handleSources(env, ctx, url) {
+  const weekBucket = kstWeekStart();
+  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cacheKey = new Request(url.origin + "/api/sources?w=" + weekBucket + "&v=1", { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set("X-Cache", "EDGE_HIT");
+        return new Response(hit.body, { status: hit.status, headers });
+      }
+    } catch { /* Cache API 미지원 환경은 무시 */ }
+  }
+  const kv = env.AI_READS_KV;
+  const kvKey = `v4:src:${weekBucket}`;
+  let entry = null;
+  if (kv) {
+    try { entry = await kv.get(kvKey, "json"); } catch { entry = null; }
+  }
+  if (entry && entry.payload && Date.now() - entry.savedAt < FRESH_MS) {
+    return okResponse(entry.payload, { cacheState: "KV_HIT", ctx, cache, cacheKey });
+  }
+
+  // 1) 이번 주 /sources → 2) 직전 주 /sources (주 비교: 구글 AI 개요 출처 표기율)
+  const curRes = await upstream("/sources?language=ko&limit=100", env);
+  if (curRes.kind === "ok") {
+    const data = curRes.data || {};
+    const weeks = data.weeks || [];
+    const prevWeek = weeks.length > 1 ? weeks[1] : null;
+    let prev = null;
+    if (prevWeek) {
+      const pRes = await upstream(`/sources?language=ko&limit=100&week=${encodeURIComponent(prevWeek)}`, env);
+      if (pRes.kind === "ok") prev = trimSources(pRes.data);
+    }
+    const payload = { source: SOURCE, week_start: data.week_start || null, prev_week_start: prevWeek, current: trimSources(data), prev };
+    if (kv) {
+      ctx.waitUntil(kv.put(kvKey, JSON.stringify({ savedAt: Date.now(), payload }), { expirationTtl: KV_TTL }).catch(() => {}));
+    }
+    return okResponse(payload, { cacheState: "MISS", ctx, cache, cacheKey });
+  }
+  if (entry && entry.payload) {
+    return okResponse(entry.payload, { cacheState: "STALE", ctx, cache, cacheKey, extra: { stale: true, stale_reason: curRes.code } });
+  }
+  const fail = curRes.kind === "fail" ? curRes : { status: 502, code: "UPSTREAM_ERROR", message: "GenRank API 응답을 처리하지 못했습니다.", retryAfter: 0 };
+  return json({ ok: false, source: SOURCE, code: fail.code, message: fail.message, retry_after: fail.retryAfter || null }, fail.status || 503);
 }
 
 function okResponse(payload, { cacheState, ctx, cache, cacheKey, extra }) {

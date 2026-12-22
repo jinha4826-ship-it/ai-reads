@@ -18,9 +18,100 @@
 <section class="titles"><p class="kicker">03 — 여백·선·배치</p><h2 class="sec-title">여백과 선</h2>
 <p class="hero-lede">섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px <code>#d8cfbc</code> · 카드 모서리 반경 0 · 그림자 없음 · 제목 3안 40px 들여쓰기 + ‘가·나·다’ 26px 원형 번호 + 주홍 밑줄 44×3px · 쪽 여백 18px(480px↓ 14px, 900px↑ 28px) · 본문 폭 1120px.</p>
 <ul class="tlist"><li class="titem"><span class="t-link">매주 월요일 새 측정 주 — 저장한 제목의 문법 변화</span><span class="t-meta">mono 10.5px · 먹회색 · 측정 주 2026-12-20 (일)</span><span class="t-tags">주홍 11px 문법 태그 — 추천·TOP · 숫자</span></li></ul></section>
-<section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 4구간</h2>
-<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 통계 2×2, 쪽 여백 14px · 481~899px 1단 · ≥900px 2단 지면(왼쪽 ‘02 내 제목 짓기’ / 오른쪽 ‘04 질문별로 보기’, 문법 2열, 인용 제목 2열) · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
-<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375px 첫 화면</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면</a></p></section>
+<section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 5구간 — 실제 규칙 (public/responsive.css)</h2>
+<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 통계 2×2, 쪽 여백 14px, 1면 헤드라인 29px · 481~899px 1단 · ≥900px 2단 지면(왼쪽 ‘03 내 제목 짓기’ / 오른쪽 ‘04 질문별로 보기’, 문법 2열, 인용 제목 2열, 1면 발견 3열) · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
+<p class="hero-lede">아래는 배포되는 <a href="/responsive.css">/responsive.css</a> 원문 그대로입니다(스타일은 /styles.css, 반응형만 이 파일 — 모든 페이지가 <code>&lt;link rel="stylesheet" href="/responsive.css"&gt;</code>로 부릅니다).</p>
+<pre style="white-space:pre-wrap;word-break:break-word;background:#fffdf7;border:1px solid #d8cfbc;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55">/* 「AI가 인용한 제목」 반응형 규칙 — 375 / 480 / 640 / 900 / 1180px 구간
+   375px: 1단(통계 2×2) · 480px↓ 여백 14px·이름판 34px · 900px↑ 2단 지면(왼쪽 02 제목 짓기 / 오른쪽 04 질문별 보기, 문법 2열, 인용 제목 2열) · 1180px↑ 이름판 66px
+   375px·1280px 모두 가로 넘침 없음 (Playwright 실측 scrollWidth 375 / 1280) */
+
+@media (max-width: 480px) {
+  .wrap { padding: 0 14px 40px; }
+  .nameplate { font-size: 34px; }
+  .tagline { font-size: 15px; }
+  .cat-name { font-size: 29px; }
+  .sec-title { font-size: 20px; }
+  .idea-title { font-size: 21.5px; }
+  .stats { grid-template-columns: repeat(2, 1fr); }
+  .stats div:nth-child(3) { border-left: 0; padding-left: 0; }
+  .stats div:nth-child(n+3) { border-top: 1px solid var(--rule-2); }
+  .stats dd { font-size: 30px; }
+  .idea { padding-left: 34px; }
+  .idea-no { width: 24px; height: 24px; font-size: 12px; }
+}
+
+@media (max-width: 360px) {
+  .nameplate { font-size: 30px; }
+  .idea-title { font-size: 19.5px; }
+  .cat-name { font-size: 26px; }
+}
+
+@media (min-width: 900px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 28px 56px; }
+  .mast { display: grid; grid-template-columns: 1fr auto; grid-template-areas: &quot;row row&quot; &quot;name date&quot; &quot;tag tag&quot; &quot;week week&quot; &quot;nav nav&quot; &quot;how how&quot;; column-gap: 24px; }
+  .mast-row { grid-area: row; }
+  .nameplate { grid-area: name; font-size: 58px; margin: 12px 0 2px; }
+  .tagline { grid-area: tag; font-size: 18px; max-width: 44em; margin-top: 2px; }
+  .weekline { grid-area: week; }
+  .mastnav { grid-area: nav; }
+  .howto { grid-area: how; }
+  .picker { flex-direction: row; align-items: center; gap: 14px; margin-top: 16px; }
+  .picker .chips { flex: 1 1 auto; }
+  .picker .search { flex: 0 0 300px; }
+  .hero { display: grid; grid-template-columns: 1fr 300px; column-gap: 28px; grid-template-areas: &quot;k k&quot; &quot;head head&quot; &quot;lede lede&quot; &quot;stats stats&quot; &quot;week week&quot; &quot;top top&quot;; }
+  .hero .kicker { grid-area: k; } .hero-head { grid-area: head; } .hero-lede { grid-area: lede; }
+  .hero .stats { grid-area: stats; } .hero-week { grid-area: week; } .hero-top { grid-area: top; }
+  .stats dd { font-size: 44px; }
+  .cat-name { font-size: 42px; }
+  .sec-title { font-size: 27px; }
+
+  /* 데스크톱 지면: 왼쪽 = 제목 짓기 / 오른쪽 = 문법·질문, 아래 = 전체 목록 2단 */
+  .result { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
+  .result &gt; .hero, .result &gt; .saved, .result &gt; .duo, .result &gt; .cardsec, .result &gt; .gram, .result &gt; .titles, .result &gt; .raw, .result &gt; .src-links, .result &gt; .empty { grid-column: 1 / -1; }
+  .duo { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr); column-gap: 40px; align-items: start; }
+  .duo &gt; .lab { border-right: 1px solid var(--rule-2); padding-right: 32px; }
+  .duo &gt; .qs { padding-left: 0; }
+  .result &gt; .gram { grid-column: 1 / -1; }
+  .result &gt; .titles { grid-column: 1 / -1; }
+  .tlist { column-count: 2; column-gap: 40px; }
+  .titem { break-inside: avoid; }
+  .titem:first-child { }
+  .gram-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; }
+  .gram-list li:nth-child(2) { border-top: 1px solid var(--ink); }
+  .idea-title { font-size: 28px; }
+}
+
+@media (min-width: 1180px) {
+  .nameplate { font-size: 66px; }
+}
+
+@media (max-width: 640px) { .ds-grid { grid-template-columns: repeat(2, 1fr); } }
+
+
+/* 이번 주 1면 · 1면 카드 · 주소 목록 — 좁은 화면 */
+@media (max-width: 899px) {
+  .fp-list { grid-template-columns: 1fr; }
+  .fp-item { border-top: 1px solid var(--rule-2); padding: 9px 0 10px; }
+  .fp-item:first-child { border-top: 2px solid var(--ink); }
+  .card-grid { grid-template-columns: 1fr; }
+  .card-preview { width: 100%; max-width: 420px; }
+}
+@media (max-width: 480px) {
+  .fp-lead { font-size: 29px; }
+  .fp-deck { font-size: 14px; }
+  .fp-num { font-size: 30px; min-width: 72px; }
+  .fp-h { font-size: 16px; }
+  .fp-p { font-size: 13px; }
+  .mastnav { font-size: 12px; gap: 4px 10px; }
+}
+@media (min-width: 900px) {
+  .fp-lead { font-size: 46px; }
+  .cardsec .sec-title { max-width: 46em; }
+}
+</pre>
+<p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
+<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375px 첫 화면</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
 <section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
-<footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 데이터 출처: GenRank.com · 측정 주 2026-12-20</p></footer>
+<footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 반응형: <a href="/responsive.css">/responsive.css</a> · 데이터 출처: GenRank.com · 측정 주 2026-12-20</p></footer>
 </div></body></html>
