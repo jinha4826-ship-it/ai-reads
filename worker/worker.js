@@ -304,7 +304,7 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 1) Cache API (엣지) 확인
   const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
-  const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket + "&v=3", { method: "GET" });
+  const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket + "&v=4", { method: "GET" });
   if (cache) {
     try {
       const hit = await cache.match(cacheKey);
@@ -320,7 +320,7 @@ async function handleCategory(key, request, env, ctx, url) {
 
   // 2) KV 캐시
   const kv = env.AI_READS_KV;
-  const kvKey = `v3:cat:${weekBucket}:${key}`;
+  const kvKey = `v4:cat:${weekBucket}:${key}`;
   let entry = null;
   if (kv) {
     try {
@@ -462,12 +462,14 @@ async function handleCategory(key, request, env, ctx, url) {
   // 4-4) 질문별 인용 제목 (질문 결과) — 활성 질문 최대 4개. 실패해도 핵심 흐름은 계속.
   let questionResults = [];
   let qresSlugs = "";
+  let qresReq = "";
   const qList = questions.questions || [];
-  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 4).map((q) => q.slug);
+  const qSlugs = qList.filter((q) => q && q.slug && q.status !== "retired").slice(0, 8).map((q) => q.slug);
   if (qSlugs.length) {
-    qresSlugs = qSlugs.join(",");
-    if (entry && entry.qres_slugs === qresSlugs && Array.isArray(entry.question_results) && entry.question_results.length) {
+    qresReq = qSlugs.join(",");
+    if (entry && entry.qres_req === qresReq && Array.isArray(entry.question_results) && entry.question_results.length) {
       questionResults = entry.question_results;
+      qresSlugs = entry.qres_slugs || qresReq;
     } else {
       const acc = [];
       for (const slug of qSlugs) {
@@ -484,6 +486,7 @@ async function handleCategory(key, request, env, ctx, url) {
         }
       }
       questionResults = acc;
+      qresSlugs = acc.map((x) => x.slug).join(","); // 실제로 받은 질문만 기록(일부 실패 시 다음 요청에서 다시 시도)
     }
   }
 
@@ -514,6 +517,7 @@ async function handleCategory(key, request, env, ctx, url) {
     questions_week: weekStart,
     question_results: questionResults,
     qres_slugs: qresSlugs,
+    qres_req: qresReq,
     etags: newEtags,
     payload,
   };
