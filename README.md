@@ -47,7 +47,7 @@ const citRes = await upstream(
   env, entry ? etags.citations : undefined);
 citations = trimCitations(citRes.data);         // trimCitations(:99) — domains[].urls[].{url,title,responses} 그대로
 // worker/worker.js:479  /questions/{slug}/results → trimQuestionResults(:112) — responses[].citations[].{domain,url,title}
-// worker/worker.js:579–589  /api/sources → GET /sources?language=ko&limit=100(+ 직전 주 week) → trimSources(:532)
+// worker/worker.js:579–589  /api/sources → GET /sources?language=ko&limit=100(+ 직전 주 week) → trimSources(:536)
 ```
 
 그리고 **화면 코드가 그 응답을 그대로 읽어 수치를 계산**합니다: `public/app.js:221` `titlesOf(snap)` 이 `citations.domains[].urls[].title` 을 모아 77개(데이팅 앱)를 만들고, `countPatterns()`(`app.js:239`)가 정규식으로 문법 개수를 셉니다. `app.js:410` `frontHTML()` 은 `findings.json` 의 API 원시값을, `app.js:453` `computeSources()` 는 `/api/sources` 응답의 `surfaces[] · domains[].by_model[]` 을 브라우저에서 다시 합산해 첫 화면 발견 수치를 갱신합니다.
