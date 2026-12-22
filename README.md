@@ -72,7 +72,7 @@ ctx.waitUntil(kv.put(kvKey, JSON.stringify(newEntry), { expirationTtl: KV_TTL })
 - `scripts/snapshot.py` — `categories` · `models` · `runs` → 대표 6개 `citations`(이번 주 + `week=직전 주`) + `questions` → `add_qresults.py` → `fetch_sources.py`(`/sources` 이번 주·직전 주) → `findings.py` → `build_bootstrap.py`.
 - `scripts/refresh_week.sh` — `snapshot.py` → `prerender.py`(첫 화면 정적 프리렌더) → `build_pages.py`(`/c/` 622 · `/q/` 39 · `/q/`·`/c/` 목록 · og 45장 · sitemap).
 - 화면은 응답을 저장해 둔 정적 스냅샷(`public/data/bootstrap.js`·`snapshots/*.json`)으로 즉시 그리고, 이어서 `/api/category/{key}` 로 실시간 최신화합니다(`app.js:60` `refresh()`). API가 느리거나 실패하면 스냅샷을 유지하고 “다시 시도”를 띄웁니다.
-- 저장한 제목(localStorage)은 `state.week` 와 현재 `snap.week_start` 를 비교해 새 측정 주가 오면 **새 측정 주** 배지와 “저장할 때 → 지금” 문법 개수를 보여 줍니다(`app.js:424` `savedHTML()`).
+- 저장한 제목(localStorage)은 `state.week` 와 현재 `snap.week_start` 를 비교해 새 측정 주가 오면 **새 측정 주** 배지와 “저장할 때 → 지금” 문법 개수를 보여 줍니다(`app.js:739` `savedHTML()`).
 
 ## ③ 휴대폰(375px)에서 맞춰지는 실제 규칙 — `public/responsive.css`
 
