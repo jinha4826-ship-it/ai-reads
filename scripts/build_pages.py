@@ -204,11 +204,11 @@ def make_design_page(week):
 <p class="hero-lede">섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px <code>#d8cfbc</code> · 카드 모서리 반경 0 · 그림자 없음 · 제목 3안 40px 들여쓰기 + ‘가·나·다’ 26px 원형 번호 + 주홍 밑줄 44×3px · 쪽 여백 18px(480px↓ 14px, 900px↑ 28px) · 본문 폭 1120px.</p>
 <ul class="tlist"><li class="titem"><span class="t-link">매주 월요일 새 측정 주 — 저장한 제목의 문법 변화</span><span class="t-meta">mono 10.5px · 먹회색 · 측정 주 2026-12-20 (일)</span><span class="t-tags">주홍 11px 문법 태그 — 추천·TOP · 숫자</span></li></ul></section>
 <section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 5구간 — 실제 규칙 (public/responsive.css)</h2>
-<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 통계 2×2, 쪽 여백 14px, 1면 헤드라인 29px · 481~899px 1단 · ≥900px 2단 지면(왼쪽 ‘03 내 제목 짓기’ / 오른쪽 ‘04 질문별로 보기’, 문법 2열, 인용 제목 2열, 1면 발견 3열) · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
+<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 쪽 여백 14px, 이름판 34px, 제목 3안 19.5px·문법 칩 11px — 첫 화면(375×812)에 <b>01 내 제목 짓기</b>(주제어 입력칸 → 제목 3안 가·나·다 → 제목 복사·발행 캘린더·저장·1면 카드 버튼)가 모두 들어오고, 그 아래로 02 이번 주 1면 → 03 이번 주 인용 제목 수치 → 04 질문별 보기 → 05 1면 카드 → 06 문법 → 07 인용 제목 전체가 이어집니다 · 481~899px 1단 · ≥900px 이름판 58px, <b>제목 3안 3열 나란히</b>(column-gap 26px), 문법 2열, 인용 제목 2열, 1면 발견 3열 · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
 <p class="hero-lede">아래는 배포되는 <a href="/responsive.css">/responsive.css</a> 원문 그대로입니다(스타일은 /styles.css, 반응형만 이 파일 — 모든 페이지가 <code>&lt;link rel="stylesheet" href="/responsive.css"&gt;</code>로 부릅니다).</p>
 <pre style="white-space:pre-wrap;word-break:break-word;background:#fffdf7;border:1px solid #d8cfbc;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55">%(css)s</pre>
 <p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
-<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375px 첫 화면</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
+<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375×812 첫 화면(주제어 입력칸 + 제목 3안)</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면(제목 3안 3열)</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
 <section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
 <footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 반응형: <a href="/responsive.css">/responsive.css</a> · 데이터 출처: GenRank.com · 측정 주 %(week)s</p></footer>
 </div></body></html>

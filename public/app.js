@@ -351,20 +351,38 @@
     if ($("footWeek")) $("footWeek").textContent = week || "—";
     var method = (snap && snap.citations && snap.citations.meta && snap.citations.meta.methodology_version) || meta.methodology_version || "";
     var qn = snap && snap.questions && snap.questions.total != null ? snap.questions.total : (snap && snap.questions ? (snap.questions.questions || []).length : null);
-    $("weekline").innerHTML = '출처: <b>GenRank.com</b> · 측정 주 <b>' + esc(week) + ' (일)</b>' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST';
+    var nm = nextMeasure();
+    $("weekline").innerHTML = '출처: <b>GenRank.com</b> · 측정 주 <b>' + esc(week) + ' (일)</b>' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST'
+      + ' · <span class="week-next">다음 새 측정 주 ' + esc(nm.iso) + '까지 D-' + nm.d + '</span>';
     // 대표 카테고리 칩
     var reps = (BOOT && BOOT.reps) || [];
     var html = reps.map(function (r) {
       return '<button type="button" class="chip' + (r.key === state.key ? ' on' : '') + '" data-cat="' + esc(r.key) + '">' + esc(r.name) + '</button>';
     }).join("");
-    $("repChips").innerHTML = html;
+    var rc = $("repChips");
+    if (rc) rc.innerHTML = html;
+  }
+
+  /* 카테고리 고르기 — 제목 3안 아래에 둔다(첫 화면은 주제어 입력·제목 3안이 먼저) */
+  function pickerHTML() {
+    var reps = (BOOT && BOOT.reps) || [];
+    var chips = reps.map(function (r) {
+      return '<button type="button" class="chip' + (r.key === state.key ? ' on' : '') + '" data-cat="' + esc(r.key) + '">' + esc(r.name) + '</button>';
+    }).join("");
+    var cur = state.snap && state.snap.name ? state.snap.name : state.key;
+    return '<nav class="picker" id="picker" aria-label="카테고리 바꾸기">'
+      + '<p class="picker-kicker">카테고리 바꾸기 — 대표 6개 · 지금 <b>' + esc(cur) + '</b> · 622개 검색</p>'
+      + '<div class="chips" id="repChips">' + chips + '</div>'
+      + '<div class="search"><input id="catSearch" type="search" placeholder="622개 카테고리 검색 (예: 카페)" aria-label="카테고리 검색" autocomplete="off">'
+      + '<div id="searchResults" class="search-results" role="listbox"></div></div>'
+      + '</nav>';
   }
 
   function render() {
     var root = $("result");
     if (!state.snap) {
       if (state.err) {
-        root.innerHTML = '<section class="empty"><p class="kicker">불러오지 못했습니다</p><h2>이 카테고리의 데이터를 불러오지 못했습니다.</h2><p>' + esc(state.err) + '</p><button type="button" class="btn-line" data-act="retry">다시 시도</button></section>';
+        root.innerHTML = '<section class="empty"><p class="kicker">불러오지 못했습니다</p><h2>이 카테고리의 데이터를 불러오지 못했습니다.</h2><p>' + esc(state.err) + '</p><button type="button" class="btn-line" data-act="retry">다시 시도</button></section>' + pickerHTML();
       }
       return;
     }
@@ -373,9 +391,10 @@
     var name = snap.name || state.key;
     var total = state.titles.length;
     var hasData = !!(snap.citations && (snap.citations.domains || []).length);
-    if (!hasData || !total) { root.innerHTML = emptyHTML(name, week); return; }
+    if (!hasData || !total) { root.innerHTML = emptyHTML(name, week) + pickerHTML(); return; }
 
-    root.innerHTML = heroHTML(snap, name, week, total) + savedHTML() + '<div class="duo">' + labHTML() + questionsHTML() + '</div>' + cardHTML() + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
+    /* 첫 화면 순서: 01 내 제목 짓기(주제어 입력 → 제목 3안 → 복사·캘린더·저장·1면 카드) → 저장한 제목 → 카테고리 바꾸기 → 02 이번 주 1면(실측 발견 4건) → 03 인용 제목 수치 → 04 질문별 → 05 1면 카드 → 06 문법 → 07 인용 제목 전체 */
+    root.innerHTML = labHTML() + savedHTML() + pickerHTML() + '<div id="frontbox" class="frontwrap">' + frontHTML() + '</div>' + heroHTML(snap, name, week, total) + questionsHTML() + cardHTML() + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
     renderChrome();
     if (window.requestAnimationFrame) window.requestAnimationFrame(redrawCard); else redrawCard();
   }
@@ -388,7 +407,7 @@
     var top = state.titles[0];
     var prevWeek = snap.prev_week_start || (snap.prev_citations && snap.prev_citations.week_start) || "";
     return '<section class="hero" data-cat="' + esc(state.key) + '">'
-      + '<p class="kicker">02 — 이번 주 인용 제목</p>'
+      + '<p class="kicker">03 — 이번 주 인용 제목</p>'
       + '<div class="hero-head"><h2 class="cat-name">' + esc(name) + '</h2>'
       + '<a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com 카테고리 에디션 ↗</a></div>'
       + '<p class="hero-lede">이번 주 6개 AI가 인용한 페이지 가운데 <b>제목이 있는 ' + total + '개</b>를 모았습니다. '
@@ -427,8 +446,8 @@
     raw.push('[발견 4] 구글 AI 개요 출처 — GET /sources → surfaces[model_id=serpapi/google-ai-overview]: 직전 주 ' + g.prevCited + '/' + g.prevAnswers + ' (' + g.prevPct + '%) → 이번 주 ' + g.cited + '/' + g.answers + ' (' + g.pct + '%) · 다른 5개 AI ' + otherRange);
     raw.push('[함께] 상위 100개 출처 유형 — ' + s.top100.types.map(function (t) { return t.ko + ' ' + t.domains + '개'; }).join(' · ') + ' · 상위 10개가 상위 100개 응답의 ' + s.top100.top10Pct + '%');
     raw.push('재현: python3 scripts/findings.py → public/data/findings.json (원시 스냅샷: public/data/snapshots/*.json · public/data/sources.json)');
-    return '<section class="frontpage" aria-label="이번 주 1면">'
-      + '<p class="kicker">01 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(f.week_start) + ' (일) · GenRank.com API v2' + esc(live) + '</span></p>'
+    return '<section class="frontpage" id="front" aria-label="이번 주 1면">'
+      + '<p class="kicker">02 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(f.week_start) + ' (일) · GenRank.com API v2' + esc(live) + '</span></p>'
       + '<h2 class="fp-lead">같은 질문, 6개 AI가 인용한 글 <span class="fp-big">' + fmtN(o.urls) + '</span>개 — <em>' + Math.round(o.singlePct) + '%</em>는 단 한 AI만 인용했다</h2>'
       + '<p class="fp-deck">대표 ' + f.categories + '개 카테고리 · 질문 ' + o.questions + '개에서 6개 AI가 인용한 URL을 세면 <b>' + fmtN(o.urls) + '개</b>. 그중 <b>' + fmtN(o.single) + '개(' + o.singlePct.toFixed(1) + '%)</b>는 한 AI만 인용했고, 2곳 이상이 함께 인용한 글은 ' + o.shared + '개(' + o.sharedPct.toFixed(1) + '%) — 3곳 ' + (dist['3'] || 0) + '개 · 4곳 ' + (dist['4'] || 0) + '개 · 5곳 이상 <b>' + o.fivePlus + '개</b>. 질문 하나당 평균 ' + o.avgPerQ + '개.</p>'
       + '<ol class="fp-list">'
@@ -444,7 +463,7 @@
       + '</section>';
   }
   function renderFront() {
-    var box = $('front');
+    var box = $('frontbox');
     if (!box) return;
     box.innerHTML = frontHTML();
   }
@@ -774,7 +793,7 @@
         + '<span class="idea-no" aria-hidden="true">' + roman[i] + '</span>'
         + '<h3 class="idea-title">' + esc(it.title) + '</h3>'
         + '<p class="idea-gram"><span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
-        + (ex ? '<blockquote class="idea-ex"><span class="ex-lead">실제 인용 예</span>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote>' : '')
+        + (ex ? '<details class="idea-ex"><summary><span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote></details>' : '')
         + '<div class="idea-acts">'
         + '<button type="button" data-act="copy" data-i="' + i + '">제목 복사</button>'
         + '<button type="button" data-act="ics" data-i="' + i + '">발행 캘린더 (.ics)</button>'
@@ -799,13 +818,13 @@
 
   function labHTML() {
     return '<section class="lab" id="lab">'
-      + '<p class="kicker">03 — 내 제목 짓기</p>'
+      + '<p class="kicker">01 — 내 제목 짓기 <span class="kicker-src">' + esc(state.snap && state.snap.name ? state.snap.name : '') + ' · 측정 주 ' + esc(state.snap && state.snap.week_start ? state.snap.week_start : '') + '</span></p>'
       + '<h2 class="sec-title">주제어를 넣으면, 이번 주 인용 제목의 문법으로 <em class="accent">제목 3안</em></h2>'
       + '<div class="kw-row"><label for="kw">내 글 주제어</label>'
       + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="예: 소개팅 앱">'
       + '<button type="button" class="btn-line" data-act="reroll">다른 3안</button></div>'
       + '<div id="ideas" class="ideas">' + ideasHTML() + '</div>'
-      + '<p class="lab-note">제목 3안은 아래 03의 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. 문법 개수와 실제 인용 예는 모두 GenRank.com 응답에서 계산한 값입니다.</p>'
+      + '<p class="lab-note">제목 3안은 아래 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 모두 GenRank.com 응답에서 계산한 값입니다.</p>'
       + '<div class="checker"><label for="myTitle">내 제목 문법 검사</label>'
       + '<input id="myTitle" type="text" maxlength="60" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'

@@ -55,6 +55,9 @@ em { font-style: normal; }
 
 /* ───────── 카테고리 고르기 ───────── */
 .picker { margin: 14px 0 4px; display: flex; flex-direction: column; gap: 9px; }
+.picker-kicker { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.picker-kicker b { color: var(--ink); }
+.week-next { color: var(--red); font-weight: 600; }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { background: transparent; border: 1px solid var(--ink); border-radius: 0; padding: 5px 10px 4px;
   font-size: 13px; line-height: 1.35; font-weight: 500; letter-spacing: -0.01em; }
@@ -146,8 +149,12 @@ section { margin: 0 0 30px; }
 .gchip b { font-family: var(--mono); font-weight: 600; }
 .gchip .gp { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-left: 2px; }
 .gram-of { font-family: var(--mono); font-size: 10.5px; }
-.idea-ex { margin: 0 0 10px; padding: 0 0 0 12px; border-left: 1px solid var(--rule-2); font-family: var(--serif); font-size: 14.5px; line-height: 1.5; color: #2c2820; }
-.idea-ex .ex-lead { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--red); margin-bottom: 2px; }
+.idea-ex { margin: 0 0 8px; }
+.idea-ex summary { cursor: pointer; font-family: var(--mono); font-size: 11px; line-height: 1.5; color: var(--muted); letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.idea-ex summary:hover { color: var(--ink); }
+.idea-ex .ex-lead { font-family: var(--mono); font-size: 10px; letter-spacing: .06em; color: var(--red); margin-right: 4px; }
+.idea-ex[open] summary { margin-bottom: 4px; }
+.idea-ex blockquote { margin: 0; padding: 0 0 0 12px; border-left: 1px solid var(--rule-2); font-family: var(--serif); font-size: 14.5px; line-height: 1.5; color: #2c2820; }
 .idea-ex cite { display: block; font-style: normal; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
 .idea-acts { display: flex; flex-wrap: wrap; gap: 14px; }
 .idea-acts button { border: 0; background: none; padding: 0 0 2px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--ink); }
@@ -255,8 +262,7 @@ section { margin: 0 0 30px; }
 .mastnav a:hover { color: var(--red); text-decoration-color: var(--red); }
 .frontwrap { margin: 4px 0 18px; }
 .frontpage { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); padding: 12px 0 14px; }
-.kicker-src { font-family: var(--mono); font-size: 10px; letter-spacing: .02em; color: var(--muted); margin-left: 8px; }
-.fp-lead { font-family: var(--serif); font-weight: 700; font-size: 42px; line-height: 1.13; letter-spacing: -0.03em; margin: 4px 0 8px; }
+.kicker-src { font-family: var(--mono); font-size: 10px; letter-spacing: .02em; color: var(--muted); margin-left: 8px; }.fp-lead { font-family: var(--serif); font-weight: 700; font-size: 42px; line-height: 1.13; letter-spacing: -0.03em; margin: 4px 0 8px; }
 .fp-lead em { font-style: normal; color: var(--red); }
 .fp-lead .fp-big { font-family: var(--mono); font-weight: 600; font-size: .9em; letter-spacing: -0.04em; }
 .fp-deck { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #2c2820; max-width: 62em; }
