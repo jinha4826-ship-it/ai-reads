@@ -213,6 +213,25 @@ section { margin: 0 0 30px; }
 .foot p { margin: 0 0 6px; }
 .foot-src a { color: var(--ink); font-weight: 600; }
 
+
+/* 발견 문장 · 내 제목 검사 · 다시 올 이유 */
+.hero-find { margin: 10px 0 0; padding: 9px 0 0; border-top: 1px dashed var(--rule-2); font-size: 14.5px; line-height: 1.55; color: #2c2820; }
+.hero-find b { font-family: var(--serif); font-weight: 700; color: var(--red); }
+.find-tag { display: inline-block; background: var(--red); color: var(--paper); font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; padding: 2px 7px 1px; margin-right: 7px; vertical-align: 2px; }
+.checker { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--rule-2); }
+.checker label { display: block; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; margin-bottom: 5px; }
+.checker input { width: 100%; padding: 9px 11px; border: 1px solid var(--rule-2); border-radius: 0; background: var(--paper-2); font-family: var(--serif); font-size: 16px; color: var(--ink); }
+.checker input:focus { outline: 2px solid var(--red); outline-offset: -1px; }
+.check-out { margin-top: 7px; font-size: 12.5px; color: var(--muted); }
+.co-hint, .co-none { margin: 0; font-size: 12.5px; color: var(--muted); }
+.co-none { color: #7a3b2c; }
+.co-res { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+.co-res b { color: var(--ink); margin-right: 3px; }
+.co-of { font-family: var(--mono); font-size: 10.5px; }
+.revisit-line { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+.revisit-line b { color: var(--ink); }
+.noscript { margin: 12px 0 0; padding: 8px 12px; border: 1px solid var(--rule-2); background: var(--paper-2); font-size: 13px; }
+
 .toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 12px); background: var(--ink); color: var(--paper);
   padding: 10px 16px; font-size: 13px; max-width: calc(100vw - 32px); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 99; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }

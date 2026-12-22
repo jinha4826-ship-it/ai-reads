@@ -49,10 +49,70 @@
 
   var state = {
     key: BOOT_KEY, snap: null, source: "boot", reqTok: 0,
-    kw: "", round: 0, filter: "all", qslug: null, qAll: false,
+    kw: "", round: 0, filter: "all", qslug: null, qAll: false, myTitle: "",
     titles: [], counts: {}, newInfo: null, ideas: [],
     saved: loadSaved(), stale: null, err: null, searched: null
   };
+
+  /* ───────────────────────── 안정성: 빈 결과 · 느린 응답 · API 오류 안내 (먼저 정의) ───────────────────────── */
+  function refresh() {
+    var key = state.key;
+    var token = ++state.reqTok;
+    state.stale = null;
+    setNote("");
+    var slowT = setTimeout(function () { if (token === state.reqTok) setNote("불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다."); }, 1200);
+    var vSlowT = setTimeout(function () { if (token === state.reqTok) setNote("응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 " + (state.snap && state.snap.week_start || "—") + ")."); }, 6000);
+    function clear() { clearTimeout(slowT); clearTimeout(vSlowT); }
+
+    var chain = Promise.resolve();
+    if (key !== BOOT_KEY && state.source === "boot") {
+      // 대표 카테고리 정적 스냅샷(있으면) → 첫 렌더를 API보다 먼저
+      chain = chain.then(function () {
+        return fetch("/data/snapshots/" + key + ".json", { cache: "no-store" })
+          .then(function (r) { if (!r.ok) throw new Error("no snapshot"); return r.json(); })
+          .then(function (j) { if (token === state.reqTok && j && j.citations) applySnap(j, "snapshot"); })
+          .catch(function () { /* 스냅샷 없는 카테고리는 API로 바로 */ });
+      });
+    }
+    chain.then(function () {
+      return fetch("/api/category/" + encodeURIComponent(key), { headers: { Accept: "application/json" } })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: false, status: r.status, j: null }; }); })
+        .then(function (res) {
+          if (token !== state.reqTok) return;
+          clear();
+          if (res.ok && res.j && res.j.ok) { setNote(""); applySnap(res.j, "api"); }
+          else { var e = new Error((res.j && res.j.message) || ("HTTP " + res.status)); e.code = res.j && res.j.code; throw e; }
+        });
+    }).catch(function (err) {
+      clear();
+      if (token !== state.reqTok) return;
+      var msg = (err && err.message) || "응답 없음";
+      if (state.snap) {
+        state.stale = msg;
+        var stamp = state.snap.generated_at ? fmtKST(state.snap.generated_at) : "—";
+        setNote("실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 " + stamp + " KST · " + msg + ").", true);
+      } else {
+        state.err = msg; render();
+      }
+    });
+  }
+  function setNote(msg, retry) {
+    var n = $("netnote"); if (!n) return;
+    if (!msg) { n.innerHTML = ""; n.className = "netnote"; return; }
+    n.className = "netnote on" + (retry ? " warn" : "");
+    n.innerHTML = '<span>' + esc(msg) + '</span>' + (retry ? ' <button type="button" data-act="retry">다시 시도</button>' : "");
+  }
+  function emptyHTML(name, week) {
+    return '<section class="empty"><p class="kicker">01 — 이번 주 인용 제목</p>'
+      + '<h2 class="cat-name">' + esc(name) + '</h2>'
+      + '<p class="hero-lede">이 카테고리는 이번 주(' + esc(week) + ') 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.</p>'
+      + '<p><a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com에서 이 카테고리 보기 ↗</a></p></section>';
+  }
+  function staleNote(week) {
+    var latest = BOOT && BOOT.meta && BOOT.meta.latest && BOOT.meta.latest.week_start;
+    if (!latest || !week || week === latest) return '';
+    return ' · 이 카테고리는 최신 주(' + esc(latest) + ')에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다';
+  }
 
   /* ───────────────────────── 유틸 ───────────────────────── */
   function $(id) { return document.getElementById(id); }
@@ -213,6 +273,30 @@
     return ((qr && qr.data && qr.data.responses) || []).filter(function (r) { return !(r.citations || []).length; }).map(function (r) { return r.model_id; });
   }
 
+  /* 질문별 ‘함께 인용’ — 한 제목을 두 곳 이상 AI가 인용했는지 (question_results 실응답에서 계산) */
+  function ovOf(qr) {
+    var m = {};
+    ((qr && qr.data && qr.data.responses) || []).forEach(function (r) {
+      (r.citations || []).forEach(function (c) {
+        var k = c.url || c.title || c.domain;
+        if (!m[k]) m[k] = {};
+        m[k][r.model_id] = 1;
+      });
+    });
+    var keys = Object.keys(m);
+    var shared = keys.filter(function (k) { return Object.keys(m[k]).length >= 2; }).length;
+    return { n: keys.length, shared: shared };
+  }
+  function overlapInfo(snap) {
+    var qrs = (snap && snap.question_results) || [];
+    if (!qrs.length) return null;
+    var total = { n: 0, shared: 0 };
+    qrs.forEach(function (q) { var o = ovOf(q); total.n += o.n; total.shared += o.shared; });
+    total.pct = total.n ? Math.round(total.shared / total.n * 100) : 0;
+    total.q = qrs.length;
+    return total;
+  }
+
   /* ───────────────────────── 상태 반영 ───────────────────────── */
   function applySnap(snap, source, reset) {
     state.snap = snap;
@@ -228,13 +312,6 @@
     if (!state.qslug || !qrs.some(function (q) { return q.slug === state.qslug; })) state.qslug = qrs.length ? qrs[0].slug : null;
     state.ideas = buildIdeas();
     render();
-  }
-
-  function setNote(msg, retry) {
-    var n = $("netnote"); if (!n) return;
-    if (!msg) { n.innerHTML = ""; n.className = "netnote"; return; }
-    n.className = "netnote on" + (retry ? " warn" : "");
-    n.innerHTML = '<span>' + esc(msg) + '</span>' + (retry ? ' <button type="button" data-act="retry">다시 시도</button>' : "");
   }
 
   /* ───────────────────────── 렌더 ───────────────────────── */
@@ -276,19 +353,6 @@
     renderChrome();
   }
 
-  function emptyHTML(name, week) {
-    return '<section class="empty"><p class="kicker">01 — 이번 주 인용 제목</p>'
-      + '<h2 class="cat-name">' + esc(name) + '</h2>'
-      + '<p class="hero-lede">이 카테고리는 이번 주(' + esc(week) + ') 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.</p>'
-      + '<p><a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com에서 이 카테고리 보기 ↗</a></p></section>';
-  }
-
-  function staleNote(week) {
-    var latest = BOOT && BOOT.meta && BOOT.meta.latest && BOOT.meta.latest.week_start;
-    if (!latest || !week || week === latest) return '';
-    return ' · 이 카테고리는 최신 주(' + esc(latest) + ')에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다';
-  }
-
   function heroHTML(snap, name, week, total) {
     var c = state.counts;
     var numPct = pct(c.num, total);
@@ -310,6 +374,7 @@
       + '</dl>'
       + '<p class="hero-week">측정 주 <b>' + esc(week) + ' (일)</b>' + (prevWeek ? ' · 지난주 ' + esc(prevWeek) + ' 대비 새 제목 ' + (ni ? ni.added + '개 · 유지 ' + ni.kept + '개' : '—') : '') + staleNote(week) + '</p>'
       + (top ? '<p class="hero-top">가장 많이 인용된 제목 — “' + esc(top.title) + '” <cite>' + esc(top.domain) + ' · 인용 답변 ' + top.responses + '</cite></p>' : '')
+      + (function () { var ov = overlapInfo(snap); return ov ? '<p class="hero-find"><span class="find-tag">발견</span>질문 ' + ov.q + '개에서 6개 AI가 인용한 제목 ' + ov.n + '개 가운데 <b>두 곳 이상이 함께 인용한 제목은 ' + ov.shared + '개(' + ov.pct + '%)</b>뿐. ' + (100 - ov.pct) + '%는 단 한 AI만 인용한 제목입니다.</p>' : ''; })()
       + '</section>';
   }
 
@@ -360,6 +425,19 @@
     }).join('');
   }
 
+  /* 내 제목 문법 검사 — 입력한 제목이 이번 주 인용 제목의 문법 7가지 중 무엇을 쓰는지(숫자 포함) */
+  function checkOutHTML(t) {
+    t = (t || "").trim();
+    if (!t) return '<p class="co-hint">제목을 넣으면 이번 주 인용 제목 77개가 쓰는 문법과 견주어 보여 드립니다. (위 문법 칩이 이 제목에 걸린 문법입니다)</p>';
+    var ids = matchIds(t);
+    var total = state.titles.length;
+    if (!ids.length) return '<p class="co-none">이 제목은 이번 주 인용 제목 ' + total + '개가 쓰는 문법(추천·TOP, 최신·연도, 비교·차이, 후기·실사용, 가이드·정리, 가격·무료, 질문형, 숫자) 어디에도 걸리지 않습니다.</p>';
+    return '<p class="co-res"><b>이 제목이 쓴 문법</b> ' + ids.map(function (id) {
+      var c = state.counts[id] || 0;
+      return '<span class="gchip">' + esc(GRAM_BY[id].label) + ' <b>' + c + '</b>개<span class="gp">' + pct(c, total) + '%</span></span>';
+    }).join('') + '<span class="co-of">이번 주 인용 제목 ' + total + '개 중</span></p>';
+  }
+
   function labHTML() {
     return '<section class="lab" id="lab">'
       + '<p class="kicker">02 — 내 제목 짓기</p>'
@@ -369,6 +447,10 @@
       + '<button type="button" class="btn-line" data-act="reroll">다른 3안</button></div>'
       + '<div id="ideas" class="ideas">' + ideasHTML() + '</div>'
       + '<p class="lab-note">제목 3안은 아래 03의 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. 문법 개수와 실제 인용 예는 모두 GenRank.com 응답에서 계산한 값입니다.</p>'
+      + '<div class="checker"><label for="myTitle">내 제목 문법 검사</label>'
+      + '<input id="myTitle" type="text" maxlength="60" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요" value="' + esc(state.myTitle || '') + '">'
+      + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'
+      + '<p class="revisit-line">이 제목을 <b>저장</b>해 두면, 다음 주 월요일 새 측정 주가 나왔을 때 문법 개수가 어떻게 바뀌었는지 이 화면에서 바로 보여 드립니다.</p>'
       + '</section>';
   }
 
@@ -410,7 +492,7 @@
       + '<h2 class="sec-title">질문 하나를 고르면, 그 질문에서 6개 AI가 인용한 제목만 봅니다</h2>'
       + '<div class="chips qchips">' + chips + '</div>'
       + '<h3 class="q-title">“' + esc(q.text) + '” <a class="cat-link" href="' + GRQ + '/q/' + esc(q.slug) + '" target="_blank" rel="noopener">GenRank.com 질문 페이지 ↗</a></h3>'
-      + '<p class="q-sum">이 질문에서 6개 AI가 인용한 제목 <b>' + list.length + '개</b> · 측정 주 ' + esc((q.data && q.data.week_start) || state.snap.week_start) + ' · <a href="' + BASE + '/q/' + esc(q.slug) + '/">이 질문만 따로 열기 ↗</a></p>'
+      + '<p class="q-sum">이 질문에서 6개 AI가 인용한 제목 <b>' + list.length + '개</b> · 두 곳 이상 함께 인용 ' + ovOf(q).shared + '개 · 측정 주 ' + esc((q.data && q.data.week_start) || state.snap.week_start) + ' · <a href="' + BASE + '/q/' + esc(q.slug) + '/">이 질문만 따로 열기 ↗</a></p>'
       + (list.length ? '<ul class="qlist">' + rows + '</ul>' : '<p class="q-note">이 질문의 답변은 아직 출처를 인용하지 않았습니다.</p>')
       + (list.length > 8 ? '<p class="q-more"><button type="button" class="btn-line" data-act="qall">' + (state.qAll ? '접기' : '이 질문의 인용 제목 ' + list.length + '개 모두 보기') + '</button></p>' : '')
       + (empties.length ? '<p class="q-note">출처를 인용한 답변이 없는 AI — ' + esc(empties.map(mlabel).join(' · ')) + ' (인용 0개)</p>' : '')
@@ -479,48 +561,6 @@
     return BOOT_KEY;
   }
 
-  function refresh() {
-    var key = state.key;
-    var token = ++state.reqTok;
-    state.stale = null;
-    setNote("");
-    var slowT = setTimeout(function () { if (token === state.reqTok) setNote("불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다."); }, 1200);
-    var vSlowT = setTimeout(function () { if (token === state.reqTok) setNote("응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 " + (state.snap && state.snap.week_start || "—") + ")."); }, 6000);
-    function clear() { clearTimeout(slowT); clearTimeout(vSlowT); }
-
-    var chain = Promise.resolve();
-    if (key !== BOOT_KEY && state.source === "boot") {
-      // 대표 카테고리 정적 스냅샷(있으면) → 첫 렌더를 API보다 먼저
-      chain = chain.then(function () {
-        return fetch("/data/snapshots/" + key + ".json", { cache: "no-store" })
-          .then(function (r) { if (!r.ok) throw new Error("no snapshot"); return r.json(); })
-          .then(function (j) { if (token === state.reqTok && j && j.citations) applySnap(j, "snapshot"); })
-          .catch(function () { /* 스냅샷 없는 카테고리는 API로 바로 */ });
-      });
-    }
-    chain.then(function () {
-      return fetch("/api/category/" + encodeURIComponent(key), { headers: { Accept: "application/json" } })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, status: r.status, j: j }; }, function () { return { ok: false, status: r.status, j: null }; }); })
-        .then(function (res) {
-          if (token !== state.reqTok) return;
-          clear();
-          if (res.ok && res.j && res.j.ok) { setNote(""); applySnap(res.j, "api"); }
-          else { var e = new Error((res.j && res.j.message) || ("HTTP " + res.status)); e.code = res.j && res.j.code; throw e; }
-        });
-    }).catch(function (err) {
-      clear();
-      if (token !== state.reqTok) return;
-      var msg = (err && err.message) || "응답 없음";
-      if (state.snap) {
-        state.stale = msg;
-        var stamp = state.snap.generated_at ? fmtKST(state.snap.generated_at) : "—";
-        setNote("실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 " + stamp + " KST · " + msg + ").", true);
-      } else {
-        state.err = msg; render();
-      }
-    });
-  }
-
   /* ───────────────────────── 이벤트 ───────────────────────── */
   function goCategory(key) {
     if (!/^[a-z0-9][a-z0-9-]{0,79}$/.test(key)) return;
@@ -571,6 +611,10 @@
       state.kw = ev.target.value;
       state.ideas = buildIdeas();
       var box = $("ideas"); if (box) box.innerHTML = ideasHTML();
+    }
+    if (ev.target && ev.target.id === "myTitle") {
+      state.myTitle = ev.target.value;
+      var co = $("checkOut"); if (co) co.innerHTML = checkOutHTML(state.myTitle);
     }
     if (ev.target && ev.target.id === "catSearch") { doSearch(ev.target.value); }
   });
