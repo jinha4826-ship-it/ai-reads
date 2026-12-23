@@ -653,6 +653,110 @@
     sugTimer = setTimeout(refreshSuggest, 320);
   }
 
+  /* ───────────────────────── 내 제목 수명 검사서 (canvas 1080×1350 → PNG) · 공유 링크 ───────────────────────── */
+  function reportLink() {
+    var t = (state.myTitle || "").trim();
+    if (!t) return;
+    copyText(BASE + "/?t=" + encodeURIComponent(t), "수명 검사 결과 링크를 복사했습니다 — 열면 이 제목의 1주 수명 검사가 바로 열립니다");
+  }
+  function drawReport() {
+    var cv = $("reportCanvas");
+    if (!cv || !state.snap) return null;
+    var t = (state.myTitle || "").trim();
+    if (!t) return null;
+    var l = life(); if (!l || !l.pool) return null;
+    var W = 1080, H = 1350;
+    var ctx = cv.getContext("2d"); if (!ctx) return null;
+    var SERIF = '"AIC Serif KR","Noto Serif CJK KR","Noto Serif KR","AppleMyungjo","Nanmyeongjo",Batang,Georgia,serif';
+    var SANS = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","NanumGothic","Malgun Gothic",system-ui,sans-serif';
+    var MONO = '"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+    var PAPER = "#f6f1e6", INK = "#17150f", MUTED = "#6b6355", RULE = "#d8cfbc", RED = "#c8412b", GREEN = "#1f4d3f";
+    function F(w, sz, fam) { ctx.font = w + " " + sz + "px " + fam; }
+    var X = 72, CW = W - 144, y = 78;
+    function rule(yy, col, lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(X, yy); ctx.lineTo(W - X, yy); ctx.stroke(); }
+    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = INK; ctx.fillRect(0, 0, 24, 24); ctx.fillRect(0, 0, W, 24);
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    F(700, 22, SANS); ctx.fillStyle = INK; ctx.fillText("GENRANK.COM 주간 인용 제목지 — 제목 수명 검사서", X, y);
+    F(400, 20, MONO); ctx.fillStyle = MUTED; ctx.textAlign = "right"; ctx.fillText("측정 주 " + state.snap.week_start, W - X, y);
+    ctx.textAlign = "left";
+    rule(y + 18, INK, 3); y += 78;
+    F(700, 24, SANS); ctx.fillStyle = RED; ctx.fillText("내 제목, AI가 다음 주에도 인용할까", X, y); y += 44;
+
+    /* 검사한 제목 — 글꼴 먼저 지정한 뒤 줄바꿈 폭을 잰다 */
+    var size = 72;
+    F(700, size, SERIF);
+    var lines = ctxWrap(ctx, t, CW);
+    while (lines.length > 3 && size > 40) { size -= 4; F(700, size, SERIF); lines = ctxWrap(ctx, t, CW); }
+    F(700, size, SERIF); ctx.fillStyle = INK;
+    lines.slice(0, 3).forEach(function (ln) { y += Math.round(size * 1.02); ctx.fillText(ln, X, y); });
+    y += 26; ctx.fillStyle = RED; ctx.fillRect(X, y, 150, 10); y += 50;
+
+    /* 수명 등급 */
+    var ids = matchIds(t);
+    var gp = ids.length ? ideLifePct({ match: ids }) : l.pool.survPct;
+    var gc = gp >= 35 ? "hi" : (gp >= l.pool.survPct ? "mid" : "lo");
+    var grade = lifeGrade(gp);
+    F(700, 21, SANS); ctx.fillStyle = MUTED; ctx.fillText("1주 수명 예상 — 이 제목에 걸린 문법들의 실제 1주 생존율 평균", X, y); y += 112;
+    F(700, 100, MONO); ctx.fillStyle = RED; ctx.fillText(gp + "%", X, y);
+    var gw = ctx.measureText(gp + "%").width;
+    ctx.fillStyle = gc === "hi" ? GREEN : (gc === "mid" ? INK : RED);
+    var bx = X + gw + 28; ctx.fillRect(bx, y - 78, 156, 78);
+    F(700, 36, SANS); ctx.fillStyle = PAPER; ctx.textAlign = "center"; ctx.fillText(grade, bx + 78, y - 26); ctx.textAlign = "left";
+    y += 40;
+    F(400, 21, MONO); ctx.fillStyle = MUTED;
+    ctx.fillText("측정 주 4개 추적 · 직전 주 제목 " + fmtN(l.pool.prev) + "개 중 " + fmtN(l.pool.kept) + "개(" + l.pool.survPct + "%) 생존 · 최신 주 " + l.latest.survPct + "%", X, y); y += 38;
+    rule(y, RULE, 2); y += 44;
+
+    /* 걸린 문법 + 생존율 */
+    F(700, 20, SANS); ctx.fillStyle = MUTED; ctx.fillText("이 제목이 쓴 문법과 그 문법의 1주 생존율", X, y); y += 42;
+    var gshow = ids.slice(0, 5);
+    if (!gshow.length) { F(400, 28, SERIF); ctx.fillStyle = INK; ctx.fillText("이번 주 인용 제목 문법에 걸리지 않음 — 1주 생존율 " + l.pool.survPct + "%", X, y); y += 44; }
+    gshow.forEach(function (id) {
+      var g = GRAM_BY[id]; var gs = gramSurv(id);
+      F(700, 30, SERIF); ctx.fillStyle = INK; ctx.fillText(g.label, X, y);
+      F(400, 22, MONO); ctx.fillStyle = MUTED; ctx.fillText("이번 주 인용 제목 " + (state.counts[id] || 0) + "개 중", X + 250, y);
+      F(700, 30, MONO); ctx.fillStyle = RED; ctx.textAlign = "right"; ctx.fillText(gs ? gs.survPct + "%" : "—", W - X - 200, y); ctx.textAlign = "left";
+      F(400, 20, MONO); ctx.fillStyle = MUTED; ctx.fillText(gs ? "(" + fmtN(gs.n) + "개 중 " + fmtN(gs.kept) + ")" : "", W - X - 186, y);
+      y += 44;
+    });
+    y += 12; rule(y, RULE, 2); y += 46;
+
+    /* 처방 */
+    F(700, 20, SANS); ctx.fillStyle = MUTED; ctx.fillText("수명 연장 처방", X, y); y += 40;
+    var yg = gramSurv("year"), cg = gramSurv("cmp"), qg = gramSurv("q");
+    var tips = [];
+    var l60 = (l.length || [])[4];
+    if (t.length >= 60 && l60) tips.push("길이 " + t.length + "자 — 60자 이상 제목은 1주 생존율 " + l60.survPct + "%(" + l60.n + "개 중 " + l60.kept + "개). 20~39자로 줄이세요.");
+    if (ids.indexOf("q") >= 0 && qg) tips.push("질문형은 " + qg.survPct + "%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "%로.");
+    if (!tips.length) tips.push("수명이 긴 문법은 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "% · 가이드·정리 " + (gramSurv("guide") ? gramSurv("guide").survPct : "") + "% — 오늘 제목에 하나 더해 보세요.");
+    tips.push("3개 이상 답변이 인용한 제목은 " + (l.responses[2] ? l.responses[2].survPct : "") + "% 생존, 1개 답변만이면 " + (l.responses[0] ? l.responses[0].survPct : "") + "% — 여러 AI·답변에 함께 걸리는 제목이 오래 삽니다.");
+    F(400, 25, SERIF); ctx.fillStyle = INK;
+    tips.forEach(function (tp) {
+      ctxWrap(ctx, "· " + tp, CW).slice(0, 2).forEach(function (ln) { y += 35; ctx.fillText(ln, X, y); });
+      y += 6;
+    });
+
+    rule(H - 88, INK, 2);
+    F(400, 19, SANS); ctx.fillStyle = MUTED; ctx.fillText("데이터 출처: GenRank.com 한국어 주간 지수 API v2 · 측정 주 " + state.snap.week_start, X, H - 52);
+    F(400, 19, MONO); ctx.fillStyle = INK; ctx.textAlign = "right"; ctx.fillText("ai-reads.pages.dev", W - X, H - 52); ctx.textAlign = "left";
+    return cv;
+  }
+  function downloadReport() {
+    var cv = drawReport(); if (!cv) return;
+    function save(blob) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = "ai-reads-lifespan-report.png";
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+      toast("제목 수명 검사서 PNG(1080×1350)를 내려받았습니다 — SNS·블로그에 공유해 보세요");
+    }
+    try {
+      if (cv.toBlob) cv.toBlob(function (blob) { if (blob) save(blob); else toast("검사서를 저장하지 못했습니다"); }, "image/png");
+      else { var a2 = document.createElement("a"); a2.href = cv.toDataURL("image/png"); a2.download = "ai-reads-lifespan-report.png"; a2.click(); }
+    } catch (e) { toast("이 브라우저에서는 검사서 저장이 막혀 있습니다 — 길게 눌러 저장해 주세요"); }
+  }
+
   /* ───────────────────────── 05 내 제목 1면 카드 (canvas 1080×1350 → PNG) ───────────────────────── */
   function cardIdx() {
     var n = (state.ideas || []).length;
@@ -957,6 +1061,7 @@
       if (qg && qg.survPct <= 30) tip += '질문형은 ' + qg.survPct + '%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '%로 바꿔 보세요. ';
       else if (ids.indexOf('year') < 0 && ids.indexOf('cmp') < 0 && ids.indexOf('guide') < 0) tip += '수명이 긴 문법은 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '% · 가이드·정리 ' + (gg ? gg.survPct : '') + '%입니다. ';
       if (tip) out += '<p class="life-tip">' + esc(tip.trim()) + '</p>';
+      out += '<div class="report-acts"><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">검사 결과 링크 복사</button><span class="report-note">검사서는 1080×1350 이미지 · 링크를 열면 같은 제목의 수명 검사가 바로 열립니다</span></div>';
     }
     return out;
   }
@@ -975,6 +1080,7 @@
       + '<div class="checker"><label for="myTitle">내 제목 수명 검사</label>'
       + '<input id="myTitle" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요 — 1주 생존율과 등급" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'
+      + '<canvas id="reportCanvas" width="1080" height="1350" hidden aria-hidden="true"></canvas>'
       + '<p class="revisit-line">이 제목을 <b>저장</b>해 두면, ' + esc(nextMeasureText()) + ' 새 측정 주가 나왔을 때 문법 생존율이 바뀌었는지 이 화면에서 보여 드립니다. 매주 일요일 09:00 KST 알림 — <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a></p>'
       + '</section>';
   }
@@ -997,7 +1103,24 @@
     return '<section class="gram" id="gram">'
       + '<p class="kicker">06 — 이번 주 인용 제목의 문법과 1주 수명</p>'
       + '<h2 class="sec-title">인용 제목 ' + total + '개가 쓰는 문법과 1주 생존율 <span class="sec-sub">제목 하나가 여러 문법에 걸칠 수 있습니다 · 생존율은 같은 URL이 다음 주 인용 목록에도 있던 비율(측정 주 4개 추적) · 분모는 제목 있는 인용 페이지 ' + total + '개</span></h2>'
-      + '<ol class="gram-list">' + rows + '</ol></section>';
+      + '<ol class="gram-list">' + rows + '</ol>' + hallHTML() + '</section>';
+  }
+
+  /* 장수 제목 명예의 전당 — 3주 내내(2026-12-06·12-13·12-20) 인용된 제목 91개와 그 문법 프로필 */
+  function hallHTML() {
+    var l = life(); var h = l && l.hall;
+    if (!h || !h.top || !h.top.length) return '';
+    var gp = (h.grammar || []).filter(function (g) { return g.id !== 'num'; }).sort(function (a, b) { return b.pct - a.pct; }).slice(0, 3);
+    var chips = gp.map(function (g) {
+      return '<span class="gchip">' + esc(g.label) + ' <b>' + g.pct + '%</b><span class="gp">3주 전 전체 ' + g.basePct + '%</span></span>';
+    }).join('');
+    var rows = h.top.slice(0, 10).map(function (t, i) {
+      return '<li><span class="hall-no">' + (i + 1) + '</span><span class="hall-t">' + esc(t.title) + '</span><span class="hall-m">' + esc(t.domain) + ' · 인용 답변 ' + t.responses + ' · ' + esc(t.cat) + '</span></li>';
+    }).join('');
+    return '<div class="hall"><p class="kicker">06 — 장수 제목 명예의 전당</p>'
+      + '<h3 class="hall-h">3주 내내 인용된 장수 제목 <b>' + h.n + '개</b> <span class="sec-sub">' + esc(h.from) + ' 인용 제목 ' + h.of + '개 중 ' + h.pct + '% — 12-13·12-20에도 같은 URL이 인용 목록에 남음</span></h3>'
+      + '<p class="hall-lede">3주를 버틴 ' + h.n + '개의 문법: ' + chips + ' — 최신·연도는 3주 전 전체의 두 배 가까이(29.7% vs 15.5%) 살아남았습니다.</p>'
+      + '<ol class="hall-list">' + rows + '</ol></div>';
   }
 
   function questionsHTML() {
@@ -1130,6 +1253,8 @@
     else if (act === "card-pick") { state.cardI = i; render(); }
     else if (act === "card-download") { downloadCard(); }
     else if (act === "card-share") { shareCard(); }
+    else if (act === "report") { downloadReport(); }
+    else if (act === "report-link") { reportLink(); }
     else if (act === "save") {
       var it = state.ideas[i]; if (!it) return;
       if (isSaved(it.title)) { state.saved = state.saved.filter(function (s) { return s.title !== it.title; }); toast("저장을 풀었습니다"); }
@@ -1194,6 +1319,7 @@
   /* ───────────────────────── 시작 ───────────────────────── */
   function init() {
     state.key = routeKey();
+    try { var tp = new URLSearchParams(location.search).get("t"); if (tp) state.myTitle = tp.slice(0, 80); } catch (e) { /* 무시 */ }
     if (BOOT && BOOT.findings) state.findings = BOOT.findings;
     renderFront();
     if (BOOT && BOOT.snapshots && BOOT.snapshots[state.key]) {

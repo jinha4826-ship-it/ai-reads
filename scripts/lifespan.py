@@ -136,21 +136,27 @@ def main():
     n_lat = len(latest)
     k_lat = sum(1 for x in latest if x["kept"])
 
-    # ── 2주 생존: 12-06 → 12-20 (중간 주는 묻지 않음) ──
+    # ── 2주 생존: 12-06 → 12-20 (중간 주는 묻지 않음) · 3주 연속 생존자(명예의 전당) ──
     two_prev = two_kept = 0
     three_kept = 0
+    surv_rows = []   # 3주 내내(weeks[1]·weeks[2]·weeks[3]) 인용된 제목
+    band_rows = []   # weeks[1] 전체(비교 기준)
     if len(weeks) >= 4:
         w0, w1, w2, w3 = weeks[0], weeks[1], weeks[2], weeks[3]
         for key in keys:
             a = by_key_week[key].get(w1, {})
             c = by_key_week[key].get(w3, {})
             b = by_key_week[key].get(w2, {})
-            for url in a:
+            for url, meta in a.items():
                 two_prev += 1
+                band_rows.append(meta)
                 if url in c:
                     two_kept += 1
                     if url in b:
                         three_kept += 1
+                        surv_rows.append({"title": meta["title"], "domain": meta["domain"], "type": meta["type"],
+                                          "responses": meta["responses"], "key": key,
+                                          "cat": (snaps.get(key) or {}).get("name") or key, "url": url})
 
     def surv_of(items):
         n = len(items)
@@ -188,6 +194,22 @@ def main():
         s = surv_of([x for x in pool if cond(x["responses"])])
         resp_rows.append({"label": lab, **s})
 
+    # ── 장수 제목 명예의 전당: 3주 연속 생존 91개의 문법 프로필 vs 기준(510개) ──
+    surv_profile = []
+    for gid, lab, rx in GRAMMAR_RX:
+        sn = sum(1 for r in surv_rows if rx.search(r["title"]))
+        bn = sum(1 for r in band_rows if rx.search(r["title"]))
+        surv_profile.append({"id": gid, "label": lab,
+                             "n": sn, "pct": pct(sn, len(surv_rows)) if surv_rows else 0.0,
+                             "basePct": pct(bn, len(band_rows)) if band_rows else 0.0})
+    surv_rows.sort(key=lambda r: (-r["responses"], r["title"]))
+    hall = {
+        "n": len(surv_rows), "of": len(band_rows), "pct": pct(len(surv_rows), len(band_rows)) if band_rows else 0.0,
+        "from": weeks[1] if len(weeks) >= 4 else None, "to": weeks[-1],
+        "grammar": surv_profile,
+        "top": [{"title": r["title"], "domain": r["domain"], "responses": r["responses"], "cat": r["cat"]} for r in surv_rows[:12]],
+    }
+
     by_cat = []
     for key in keys:
         items = [x for x in pool if x["key"] == key]
@@ -210,6 +232,7 @@ def main():
                    "dropped": n_lat - k_lat, "droppedPct": pct(n_lat - k_lat, n_lat)},
         "twoWeek": {"prev": two_prev, "kept": two_kept, "survPct": pct(two_kept, two_prev)},
         "threeWeek": {"prev": two_prev, "kept": three_kept, "survPct": pct(three_kept, two_prev)},
+        "hall": hall,
         "grammar": grammar_rows,
         "length": length_rows,
         "responses": resp_rows,
@@ -230,6 +253,8 @@ def main():
         print("  len", r["label"], r["n"], r["kept"], r["survPct"])
     for r in resp_rows:
         print("  resp", r["label"], r["n"], r["kept"], r["survPct"])
+    print("  hall: 3주 연속", hall["n"], "/", hall["of"], f'{hall["pct"]}%', "· 문법",
+          [(g["label"], g["pct"], g["basePct"]) for g in surv_profile])
     for r in by_cat:
         print("  cat", r["name"], r["n"], r["kept"], r["survPct"])
 
