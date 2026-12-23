@@ -113,13 +113,17 @@ def main():
 
     # ── 풀링: 모든 주 경계의 (직전 주 제목, 그 제목이 다음 주에도 있는지) ──
     pool = []  # (title, kept, responses, domain, type, key, window)
+    index_rows = []  # 주간 제목 수명 지수 (주 경계별 1주 생존율)
     for a, b in windows:
+        wt = wk = 0
         for key in keys:
             pa = by_key_week[key].get(a, {})
             cu = by_key_week[key].get(b, {})
             for url, meta in pa.items():
                 pool.append({"title": meta["title"], "kept": url in cu, "responses": meta["responses"],
                              "domain": meta["domain"], "type": meta["type"], "key": key})
+            wt += len(pa); wk += sum(1 for url in pa if url in cu)
+        index_rows.append({"from": a, "to": b, "prev": wt, "kept": wk, "pct": pct(wk, wt)})
 
     n_pool = len(pool)
     k_pool = sum(1 for x in pool if x["kept"])
@@ -225,6 +229,7 @@ def main():
         "categories": len(keys),
         "categoryNames": [(snaps.get(k) or {}).get("name") or k for k in keys],
         "windows": [{"from": a, "to": b} for a, b in windows],
+        "index": index_rows,
         "latestWindow": {"from": latest_pair[0], "to": latest_pair[1]},
         "pool": {"prev": n_pool, "kept": k_pool, "survPct": pct(k_pool, n_pool),
                  "dropped": n_pool - k_pool, "droppedPct": pct(n_pool - k_pool, n_pool)},

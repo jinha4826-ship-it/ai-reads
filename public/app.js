@@ -339,6 +339,19 @@
       if (ex) used[ex.url] = 1;
       out.push({ pattern: p.id, title: t, match: matchIds(t), example: ex });
     }
+    // 사람 검색어(네이버 자동완성)를 제목 3안에 실제로 결합 — AI 인용 문법과 겹치는 검색어를 첫 안으로
+    var sug = (state.sug && state.sug.q === kw && state.sug.suggestions) || [];
+    var matched = sug.filter(function (s) { return s && s.length <= 30 && s !== kw && (!kw || s.indexOf(kw) >= 0) && matchIds(s).length > 0; });
+    if (!matched.length) matched = sug.filter(function (s) { return s && s.length <= 30 && s !== kw && kw && s.indexOf(kw) >= 0; });
+    if (matched.length) {
+      var pick = matched[state.round % matched.length];
+      var pids = matchIds(pick);
+      var pg = null;
+      for (var k = 0; k < PATTERNS.length; k++) { if (pids.indexOf(PATTERNS[k].id) >= 0) { pg = PATTERNS[k]; break; } }
+      var exs = pg ? exampleFor(pg.id, used) : exampleFor(null, used);
+      if (exs) used[exs.url] = 1;
+      out = [{ pattern: pg ? pg.id : 'sug', sug: pick, title: pick, match: pids, example: exs }].concat(out.slice(0, 2));
+    }
     return out;
   }
   function qTitleList(qr) {
@@ -527,7 +540,7 @@
     return '<section class="frontpage" id="front" aria-label="이번 주 1면">'
       + '<p class="kicker">02 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적' + esc(live) + '</span></p>'
       + '<h2 class="fp-lead">제목에도 <em>유통기한</em>이 있다 — AI가 인용한 제목의 <em>1주 수명</em>은 <span class="fp-big">' + p.survPct + '%</span></h2>'
-      + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' 네 번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.</p>'
+      + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' 네 번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.' + ((l.index && l.index.length) ? ' <b class="fp-index">주간 제목 수명 지수</b> ' + l.index.map(function (x) { return x.pct + '%'; }).join(' → ') + ' (' + l.index.map(function (x) { return x.from.slice(5).replace('-', '.') + '→' + x.to.slice(5).replace('-', '.') + ' ' + fmtN(x.prev) + '개'; }).join(' · ') + ')' : '') + '</p>'
       + '<ol class="fp-list">'
       + '<li class="fp-item"><span class="fp-num">' + yr.survPct + '%</span><div><h3 class="fp-h">최신·연도 제목은 38.6%가 살고, 질문형은 24.9%만 남는다</h3>'
       + '<p class="fp-p">문법별 1주 생존율(풀링 ' + fmtN(p.prev) + '개): <b>최신·연도 ' + yr.survPct + '%</b>(' + fmtN(yr.n) + '개) · 비교·차이 ' + cm.survPct + '% · 가이드·정리 ' + gd.survPct + '% · 후기·실사용 ' + rv.survPct + '% · 추천·TOP ' + rc.survPct + '% · 가격·무료 ' + pr.survPct + '% · <b>질문형 ' + qq.survPct + '%</b>. 최신 주만 봐도 최신·연도 ' + yr.latestSurvPct + '%(' + yr.latestN + '개 중 ' + yr.latestKept + ') vs 질문형 ' + qq.latestSurvPct + '%(' + qq.latestN + '개 중 ' + qq.latestKept + ').</p></div></li>'
@@ -626,7 +639,7 @@
       return '<button type="button" class="sug-chip" data-kw="' + esc(x) + '">' + esc(x) + '</button>';
     }).join('');
     return '<span class="sug-top"><span class="sug-lead">사람 검색어 — ' + esc(s.source || '검색 자동완성') + '</span>'
-      + '<span class="sug-match">' + s.suggestions.length + '개 중 <b>' + mc + '</b>개가 AI 인용 문법과 겹침</span></span>'
+      + '<span class="sug-match">' + s.suggestions.length + '개 중 <b>' + mc + '</b>개가 AI 인용 문법과 겹침 → 겹치는 검색어를 제목 3안에 결합</span></span>'
       + '<span class="sug-chips">' + chips + '</span>';
   }
   function refreshSuggest() {
@@ -638,6 +651,9 @@
       .then(function (j) {
         if (tok !== state.sugTok) return;
         state.sug = { q: q, source: j.source || '검색 자동완성', suggestions: (j && j.ok && j.suggestions) || [] };
+        state.ideas = buildIdeas();
+        var ib = $('ideas'); if (ib) ib.innerHTML = ideasHTML();
+        syncCard();
         var box = $('sug'); if (box) box.innerHTML = sugHTML();
       })
       .catch(function () {
@@ -1028,7 +1044,7 @@
       return '<article class="idea" data-i="' + i + '">'
         + '<span class="idea-no" aria-hidden="true">' + roman[i] + '</span>'
         + '<h3 class="idea-title">' + esc(it.title) + '</h3>'
-        + '<p class="idea-gram">' + (ex ? '' : lifeChip) + '<span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
+        + '<p class="idea-gram">' + (it.sug ? '<span class="gchip sug-badge">사람 검색어 결합</span>' : '') + (ex ? '' : lifeChip) + '<span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
         + (ex ? '<details class="idea-ex"><summary>' + lifeChip + '<span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote></details>' : '')
         + '<div class="idea-acts">'
         + '<button type="button" data-act="copy" data-i="' + i + '">제목 복사</button>'

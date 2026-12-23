@@ -358,3 +358,6 @@ section { margin: 0 0 30px; }
 .rw-title { flex: 1 1 160px; font-family: var(--serif); font-size: 15.5px; color: var(--ink); line-height: 1.4; }
 .rw-note { font-family: var(--mono); font-size: 10px; color: var(--muted); }
 .life-rw .rbtn { padding: 3px 7px; font-size: 11px; }
+
+.sug-badge { border-color: var(--green); color: var(--green); background: rgba(31,77,63,.07); font-weight: 600; }
+.fp-index { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; background: var(--ink); color: var(--paper); padding: 1px 6px; margin: 0 4px; }
