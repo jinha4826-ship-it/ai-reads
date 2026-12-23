@@ -48,6 +48,9 @@ export default {
       if (url.pathname === "/api/sources") {
         return await handleSources(env, ctx, url);
       }
+      if (url.pathname === "/api/suggest") {
+        return await handleSuggest(url, ctx);
+      }
       const m = url.pathname.match(/^\/api\/category\/([^/]+)$/);
       if (m) {
         return await handleCategory(decodeURIComponent(m[1]), request, env, ctx, url);
@@ -597,6 +600,75 @@ async function handleSources(env, ctx, url) {
   }
   const fail = curRes.kind === "fail" ? curRes : { status: 502, code: "UPSTREAM_ERROR", message: "GenRank API 응답을 처리하지 못했습니다.", retryAfter: 0 };
   return json({ ok: false, source: SOURCE, code: fail.code, message: fail.message, retry_after: fail.retryAfter || null }, fail.status || 503);
+}
+
+/* ───────────────────────── /api/suggest — 사람들이 실제로 검색하는 말(자동완성) ─────────────────────────
+ * GenRank.com 데이터가 아닌 ‘다른 데이터’(네이버·구글 검색 자동완성 공개 응답)를 엮어
+ * 제목 3안에 사람 검색어를 결합한다. 키·로그인 없이 공개 엔드포인트만 호출하며,
+ * 실패하면 화면은 기존 3안을 그대로 보여 준다(빈 목록). */
+async function handleSuggest(url, ctx) {
+  const q = (url.searchParams.get("q") || "").trim().slice(0, 40);
+  if (q.length < 2) {
+    return json({ ok: false, code: "BAD_QUERY", message: "주제어를 두 글자 이상 넣어 주세요." }, 400);
+  }
+  const cache = typeof caches !== "undefined" && caches.default ? caches.default : null;
+  const cacheKey = new Request(url.origin + "/api/suggest?q=" + encodeURIComponent(q), { method: "GET" });
+  if (cache) {
+    try {
+      const hit = await cache.match(cacheKey);
+      if (hit) {
+        const headers = new Headers(hit.headers);
+        headers.set("X-Cache", "EDGE_HIT");
+        return new Response(hit.body, { status: hit.status, headers });
+      }
+    } catch { /* Cache API 미지원은 무시 */ }
+  }
+  let suggestions = [];
+  let source = null;
+  // 1) 네이버 검색 자동완성 (한국어 지수에서 가장 많이 인용되는 출처가 blog.naver.com — 같은 검색창의 실제 검색어)
+  try {
+    const u = "https://ac.search.naver.com/nx/ac?q=" + encodeURIComponent(q) +
+      "&con=1&frm=nv&ans=2&r_format=json&r_enc=UTF-8&r_unicode=0&t_koreng=1&run=2&rev=4&q_enc=UTF-8&st=100";
+    const res = await fetch(u, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+        "Referer": "https://www.naver.com/",
+        "Accept": "application/json, text/plain, */*",
+      },
+    });
+    if (res.ok) {
+      const j = await res.json();
+      const items = (((j || {}).items || [])[0]) || [];
+      suggestions = items.map((x) => (Array.isArray(x) ? x[0] : x)).filter((s) => typeof s === "string" && s.trim()).map((s) => s.trim());
+      if (suggestions.length) source = "네이버 검색 자동완성";
+    }
+  } catch { /* 아래 구글 자동완성으로 대체 */ }
+  // 2) 구글 검색 자동완성 (대체)
+  if (!suggestions.length) {
+    try {
+      const res = await fetch("https://suggestqueries.google.com/complete/search?client=firefox&hl=ko&q=" + encodeURIComponent(q), {
+        headers: { "User-Agent": "Mozilla/5.0" },
+      });
+      if (res.ok) {
+        const j = await res.json();
+        const arr = Array.isArray(j) && Array.isArray(j[1]) ? j[1] : [];
+        suggestions = arr.filter((s) => typeof s === "string").map((s) => s.trim()).filter(Boolean);
+        if (suggestions.length) source = "구글 검색 자동완성";
+      }
+    } catch { /* 실패 시 빈 목록 */ }
+  }
+  suggestions = Array.from(new Set(suggestions)).slice(0, 10);
+  const payload = { ok: suggestions.length > 0, q, source: source || null, suggestions };
+  const response = new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Cache-Control": "public, max-age=21600",
+      "X-Cache": "MISS",
+    },
+  });
+  if (cache && suggestions.length) ctx.waitUntil(cache.put(cacheKey, response.clone()).catch(() => {}));
+  return response;
 }
 
 function okResponse(payload, { cacheState, ctx, cache, cacheKey, extra }) {

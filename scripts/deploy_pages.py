@@ -59,6 +59,8 @@ def collect_assets():
             ct = mimetypes.guess_type(rel)[0] or "application/octet-stream"
             if rel.endswith(".json"):
                 ct = "application/json; charset=utf-8"
+            if rel.endswith(".ics"):
+                ct = "text/calendar; charset=utf-8"
             files.append({"path": rel, "data": data, "ct": ct, "hash": hashlib.md5(data).hexdigest()})
     return files
 

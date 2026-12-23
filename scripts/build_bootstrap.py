@@ -43,6 +43,7 @@ def build():
     models = _load(os.path.join(DATA, "models.json"))
     cats = _load(os.path.join(DATA, "categories.json")) or {}
     findings = _load(os.path.join(DATA, "findings.json"))
+    lifespan = _load(os.path.join(DATA, "lifespan.json"))
 
     reps = [c for c in (cats.get("categories") or []) if c.get("key") in REPRESENTATIVE]
     # 검색용 카테고리 목록(622개) — key·이름·질문 수만 담아 부트에 함께 넣는다
@@ -61,6 +62,7 @@ def build():
         "reps": reps,
         "snapshots": {BOOT_KEY: snap},
         "findings": findings,
+        "lifespan": lifespan,
     }
 
     js = json.dumps(boot, ensure_ascii=False, separators=(",", ":"))

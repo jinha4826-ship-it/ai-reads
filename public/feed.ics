@@ -1,0 +1,33 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//AI가 인용한 제목//ai-reads//KO
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:AI가 인용한 제목 — 주간 제목 수명
+X-WR-CALDESC:매주 일요일 아침\, AI가 인용한 제목과 제목 
+ 수명이 갱신됩니다. 데이터: GenRank.com
+REFRESH-INTERVAL;VALUE=DURATION:PT12H
+X-PUBLISHED-TTL:PT12H
+BEGIN:VEVENT
+UID:weekly-title-lifespan@ai-reads.pages.dev
+DTSTAMP:20261223T001726Z
+DTSTART:20261227T000000Z
+DTEND:20261227T003000Z
+RRULE:FREQ=WEEKLY;BYDAY=SU
+SUMMARY:이번 주 AI 인용 제목 · 제목 수명 갱신
+DESCRIPTION:GenRank.com 한국어 주간 지수가 일요일 00:00 KST에
+  새 회차로 열립니다. 이번 주 AI가 인용한 글 제목이 
+ 바뀌면 ‘제목 수명’도 갱신됩니다 — 대표 6개 카테
+ 고리 1주 생존율 27.4% (제목 1757개 중 481개 생존 · 최신 
+ 주 29.5%) · 문법별 최신·연도 38.6% vs 질문형 24.9%. 저장
+ 한 제목의 문법 생존율을 확인하세요: https://ai-reads.page
+ s.dev/
+URL:https://ai-reads.pages.dev/
+BEGIN:VALARM
+TRIGGER:-PT0M
+ACTION:DISPLAY
+DESCRIPTION:이번 주 AI 인용 제목이 갱신됐습니다 — 내 제
+ 목 수명 확인
+END:VALARM
+END:VEVENT
+END:VCALENDAR
