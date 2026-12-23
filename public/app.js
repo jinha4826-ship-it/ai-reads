@@ -1039,6 +1039,40 @@
     }).join('');
   }
 
+  /* 수명 연장안 — 내가 쓴 제목을 수명이 긴 문법으로 고쳐 쓴 3안 (예상 1주 생존율 순) */
+  function lifeRewrites(t) {
+    var l = life(); if (!l) return [];
+    var raw = String(t || "").replace(/[?？!！]+\s*$/g, "").replace(/\s+/g, " ").trim();
+    if (!raw) return [];
+    var hasYear = /20\d{2}|최신|올해|최근/.test(raw);
+    var hasCmp = /비교|vs\.?|차이|순위|대결/i.test(raw);
+    var hasQ = /[?？]|을까|일까|할까/.test(raw);
+    var out = [];
+    function add(label, title, note) {
+      var tt = String(title || "").replace(/\s+/g, " ").trim();
+      if (!tt || tt === t.trim()) return;
+      if (out.some(function (x) { return x.title === tt; })) return;
+      var gp = ideLifePct({ match: matchIds(tt) });
+      if (gp != null) out.push({ label: label, title: tt, pct: gp, note: note });
+    }
+    var base = raw;
+    if (hasQ) {
+      var segs = raw.split(/[,，·|]+/);
+      if (segs.length > 1 && /[?？]|을까|일까|할까/.test(segs[segs.length - 1])) base = segs.slice(0, -1).join(", ").trim();
+      else base = raw.replace(/[?？]/g, "").replace(/(을까|일까|할까)$/g, "").trim();
+      if (!base) base = raw;
+      add("물음표 떼기", /20\d{2}|최신|올해|최근/.test(base) ? (base + " 정리") : ("2026 " + base + " 최신 정리"), "질문형 빼고 최신·연도");
+    }
+    var bYear = /20\d{2}|최신|올해|최근/.test(base);
+    var bCmp = /비교|vs\.?|차이|순위|대결/i.test(base);
+    if (!bYear) add("연도·최신형", "2026 " + base + " 최신 정리", "최신·연도 문법 추가");
+    if (!bCmp) add("비교·순위형", base + " 순위 비교", "비교·차이 문법 추가");
+    if (base.length > 40) add("짧게", base.slice(0, 28).replace(/\s+\S*$/, "") + " 총정리", "40자 이하로 줄이기");
+    if (out.length < 3) add("가이드·정리형", base + " 총정리", "가이드·정리 문법 추가");
+    out.sort(function (a, b) { return b.pct - a.pct; });
+    return out.slice(0, 3);
+  }
+
   /* 내 제목 수명 검사 — 입력한 제목이 쓰는 문법(7가지+숫자)과 그 문법들의 1주 생존율을 견주어 보여 준다 */
   function checkOutHTML(t) {
     t = (t || "").trim();
@@ -1070,6 +1104,12 @@
       if (ids.indexOf('q') >= 0 && noq.length) {
         var gp2 = ideLifePct({ match: noq });
         if (gp2 != null && gp2 > gp) out += '<p class="life-tip life-sim">질문형을 떼면 1주 수명 예상 <b>' + gp + '% → ' + gp2 + '%</b> (+' + (Math.round((gp2 - gp) * 10) / 10) + '%p)</p>';
+      }
+      var rw = lifeRewrites(t);
+      if (rw.length) {
+        out += '<div class="life-rw"><p class="life-rw-t">수명 연장안 — 더 오래 사는 문법으로 고쳐 쓴 제목 (예상 1주 생존율 순)</p><ol>' + rw.map(function (x) {
+          return '<li><span class="rw-pct">' + x.pct + '%</span><span class="rw-title">' + esc(x.title) + '</span><span class="rw-note">' + esc(x.label) + ' · ' + esc(x.note) + '</span><button type="button" class="rbtn" data-act="copy-text" data-text="' + esc(x.title) + '">복사</button></li>';
+        }).join('') + '</ol></div>';
       }
       out += '<div class="report-acts"><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">검사 결과 링크 복사</button><span class="report-note">검사서는 1080×1350 이미지 · 링크를 열면 같은 제목의 수명 검사가 바로 열립니다</span></div>';
     }
@@ -1263,6 +1303,7 @@
     else if (act === "card-pick") { state.cardI = i; render(); }
     else if (act === "card-download") { downloadCard(); }
     else if (act === "card-share") { shareCard(); }
+    else if (act === "copy-text") { var ct = el.getAttribute("data-text") || ""; if (ct) copyText(ct, "수명 연장안 제목을 복사했습니다"); }
     else if (act === "report") { downloadReport(); }
     else if (act === "report-link") { reportLink(); }
     else if (act === "save") {

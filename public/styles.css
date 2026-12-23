@@ -348,3 +348,13 @@ section { margin: 0 0 30px; }
 .fp-rules-t { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; background: var(--red); color: var(--paper); padding: 2px 6px 1px; margin-right: 6px; vertical-align: 1px; }
 .fp-rules b { font-family: var(--serif); font-weight: 700; color: var(--red); }
 .life-sim b { font-family: var(--mono); color: var(--red); }
+
+.life-rw { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--ink); background: var(--paper-2); }
+.life-rw-t { margin: 0 0 4px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .02em; color: var(--ink); }
+.life-rw ol { list-style: none; margin: 0; padding: 0; }
+.life-rw li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 5px 0; border-top: 1px solid var(--rule); }
+.life-rw li:first-child { border-top: 0; }
+.rw-pct { font-family: var(--mono); font-size: 12px; font-weight: 600; color: var(--red); min-width: 44px; }
+.rw-title { flex: 1 1 160px; font-family: var(--serif); font-size: 15.5px; color: var(--ink); line-height: 1.4; }
+.rw-note { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.life-rw .rbtn { padding: 3px 7px; font-size: 11px; }
