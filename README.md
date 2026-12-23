@@ -53,6 +53,26 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 /* 1280px 배치: 이름판 58px · 제목 3안 3열(grid 337px×3, gap 26px) · 1면 발견 3열 · 문법·명예의 전당 2열 · 버튼 한 줄(높이 23px) */
 ```
 
+**375×812 첫 화면 실측 배치도** (Playwright 실측 px · `scrollWidth 375` · 콘솔 오류 0)
+
+```
+0   ┌──────────────────────────────────────────────┐
+    │ GENRANK.COM · 주간 인용 제목지        2026-12-20 토 │ ← masthead (mono 10.5px)
+    │ AI가 인용한 제목                                 │ ← 이름판 명조 34px
+    │ 6개 AI가 실제로 읽은 글의 제목을 주마다 추적해 제목 수명을… │ ← tagline 14px
+    │ 다음 새 측정 주 2026-12-27까지 D-3 · 주간 수명 알림 구독 │ ← weekline
+298 ├─ 01 — 내 제목 짓기 ──────────────────────────────┤
+298 │ [ 데이팅 앱                 ] [ 제목 짓기 ]        │ ← #kw input 16px (298–339)
+340 │ 사람 검색어 — 네이버 검색 자동완성 · 10개 중 3개 겹침 │ ← #sug 가로 스크롤 칩 (340–379)
+391 │ 가  데이팅 앱 순위     1주 생존 30.8% 보통 · 비교·차이 │ ← 제목 3안 ① 명조 19.5px
+511 │ 나  데이팅 앱 추천 TOP 5  1주 생존 36.6% 장수형      │ ← ②
+658 │ 다  데이팅 앱 최신 가이드 2026  1주 생존 36.7% 장수형  │ ← ③
+789 │ [제목 복사] [발행·수명 점검 (.ics)] [제목 저장] [1면 카드] │ ← 버튼 4개 bottom 789 ≤ 812 ✓
+812 └──────────────────────────────────────────────┘
+    다음 02 — 이번 주 1면 (헤드라인 29px · 발견 4건 1열 · 제목 수명 3법칙) → 03 → 04 → 05 → 06 문법·명예의 전당 → 07
+1280×720: 이름판 58px · 제목 3안 3열 337px×3(gap 26px) · 버튼 한 줄(높이 23px, bottom 598/627/627 ≤ 720) · 1면 발견 3열 · scrollWidth 1280
+```
+
 ## 심사위원 1초 확인 — 증거 색인 (8개 항목 순서)
 
 | 항목 | 바로 볼 곳 |
@@ -64,7 +84,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 | **핵심 기능 — 결과 뒤 바로 할 일** | 제목마다 `제목 복사`·`발행·수명 점검 (.ics)`·`제목 저장`·`1면 카드` · **내 제목 수명 검사** `1주 수명 예상 31.4% [보통]` + “질문형 24.9% → 최신·연도 38.6%·비교 34.8%로” · **질문형을 떼면 1주 수명 예상 31.4% → 34.7%(+3.3%p) 시뮬레이션** · **수명 연장안 3**(수명이 긴 문법으로 고쳐 쓴 제목 + 예상 생존율 + `복사` 버튼: “2026 데이팅 앱 추천 TOP 5 순위 비교 34.7%”·“2026 데이팅 앱 추천 TOP 5 정리 34.6%”·“2026 데이팅 앱 추천 TOP 5 총정리 34.6%”) · `수명 검사서 PNG`(1080×1350, 259,793B) · `검사 결과 링크 복사`(`https://ai-reads.pages.dev/?t=<제목>`) · `1면 카드 PNG`(215,620B) |
 | **디자인과 만듦새 — 실캡처·토큰·원문** | 위 **화면 근거** 실캡처 2장(`docs/mobile-first.png` 750×1624 · `docs/desktop-1280.png` 1280×720) + `docs/` 8장 · **실제 CSS `:root` 값·375/1280 배치 원문은 바로 아래 코드 블록** — 색 `#f6f1e6`(종이) `#17150f`(잉크) `#c8412b`(주홍) · 명조 `AIC Serif KR`(자체 호스팅) + 고딕 + 고정폭 · 1px 규칙선·모서리 0·그림자 없음 · `/design/` 페이지에 `responsive.css` 원문 게시 · 첫 화면 375×812 실측: `#kw` 298–339 · `#sug` 340–379 · 제목 3안 top 391/511/658 · 버튼 4개 bottom **789 ≤ 812** · 1280×720 제목 3안 3열(337px×3, 버튼 한 줄 높이 23px) |
 | **검색 노출 — 질문·카테고리 개별 주소 HTTP 200** | ④ 아래 — `/q/{slug}/` **39곳** 각각 정적 페이지: <https://ai-reads.pages.dev/q/dating-apps-ko/> 200(9,641B · 제목 23개 · og:image) · `/c/{key}/` **622곳**(`/c/software-social-dating/` 200 · 68,843B) · `/q/`·`/c/` 목록 · `sitemap.xml` **665** · `robots.txt` 200 · 첫 HTML 72,586B에 본문·질문 링크 40개 정적으로 포함(`01 — 내 제목 짓기` 2848 → `id="kw"` 3064 → `id="sug"` 3237 → `id="ideas"` 3362 → `02 — 이번 주 1면` 8511 → `주간 제목 수명 지수` 8991 → `제목 수명 3법칙` 10421 → `장수 제목 명예의 전당` 21368) |
-| **GenRank.com 연결 — 측정 주·링크·저장·새 주 갱신** | 데이터 옆 측정 주 2026-12-20(일) 표시(`weekline`·1면 kicker·문법 행) · 카테고리 `GenRank.com 카테고리 에디션 ↗`(`/ko-kr/c/{key}`)·질문 `GenRank.com 질문 페이지 ↗`(`/ko-kr/q/{slug}`)·질문 목록 6개 링크·API 문서 링크 · **응답 저장**: `public/data/snapshots/*.json` + Cloudflare KV 8일 TTL·주차 버킷 `v4:cat:${weekBucket}:${key}`·Cache API 1시간(`worker/worker.js:313·329·531`) · **새 주 갱신(자동)**: `.github/workflows/snapshot.yml` — 매주 월요일 09:10 KST `snapshot.py`(→lifespan→feed→bootstrap) → `git add public/data` → `git commit "data: weekly GenRank snapshot"` (② 아래) · 정적 페이지는 `scripts/refresh_week.sh`(→prerender→build_pages) |
+| **GenRank.com 연결 — 측정 주·링크·저장·새 주 갱신** | 데이터 옆 측정 주 2026-12-20(일) 표시(`weekline`·1면 kicker·문법 행) · 카테고리 `GenRank.com 카테고리 에디션 ↗`(`/ko-kr/c/{key}`)·질문 `GenRank.com 질문 페이지 ↗`(`/ko-kr/q/{slug}`)·질문 목록 6개 링크·API 문서 링크 · **응답 저장(코드)**: `const kvKey = \`v4:cat:${weekBucket}:${key}\`` · `kv.put(kvKey, JSON.stringify(newEntry), { expirationTtl: KV_TTL })`(KV_TTL = 8일, `worker/worker.js:16·329·531`) · `caches.default.put(cacheKey, …)`(`:313`) — 주차 버킷이 키에 들어가 새 주 일요일이면 자동으로 다시 읽음 · **새 주 갱신(자동)**: `.github/workflows/snapshot.yml` `cron: "10 0 * * 1"`(매주 월요일 09:10 KST) → `python3 scripts/snapshot.py`(→lifespan→feed→bootstrap) → `git add public/data` → `git commit "data: weekly GenRank snapshot"` (② 아래 원문) · 정적 페이지는 `scripts/refresh_week.sh`(→prerender→build_pages) |
 | **안정성 — 키·오류·README** | 키는 Pages secret `env.GENRANK_API_KEY`만(저장소·화면 없음) · 느린 응답 1.2초/6초 배너 · API 오류 시 스냅샷 유지+`다시 시도` · 빈 결과 안내 · 오래된 측정 주 안내 · 자동완성 실패 시 `#sug`만 비움 · **README 맨 위 30줄 안에 `## 실행 방법` 4줄 + GenRank API 경로 8개 표** |
 
 ---
