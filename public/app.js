@@ -526,7 +526,7 @@
     raw.push('  재현: python3 scripts/findings.py → public/data/findings.json');
     return '<section class="frontpage" id="front" aria-label="이번 주 1면">'
       + '<p class="kicker">02 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적' + esc(live) + '</span></p>'
-      + '<h2 class="fp-lead">AI가 인용한 제목의 <em>1주 수명</em>은 <span class="fp-big">' + p.survPct + '%</span> — <em>최신·연도</em> ' + yr.survPct + '%, <em>질문형</em> ' + qq.survPct + '%</h2>'
+      + '<h2 class="fp-lead">제목에도 <em>유통기한</em>이 있다 — AI가 인용한 제목의 <em>1주 수명</em>은 <span class="fp-big">' + p.survPct + '%</span></h2>'
       + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' 네 번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.</p>'
       + '<ol class="fp-list">'
       + '<li class="fp-item"><span class="fp-num">' + yr.survPct + '%</span><div><h3 class="fp-h">최신·연도 제목은 38.6%가 살고, 질문형은 24.9%만 남는다</h3>'
@@ -538,7 +538,8 @@
       + '<li class="fp-item"><span class="fp-num">' + (bn && bn.responses ? fmtN(bn.responses) : '—') + '</span><div><h3 class="fp-h">AI가 가장 많이 인용한 출처는 blog.naver.com — ' + esc(bnZero) + '는 0건</h3>'
       + '<p class="fp-p">한국어 지수 전체에서 가장 많이 인용된 출처는 <b>blog.naver.com</b>(답변 ' + (bn ? fmtN(bn.responses) : '') + '개 · 질문 ' + (bn ? fmtN(bn.questions) : '') + '개). 그 ' + (bn ? fmtN(bn.responses) : '') + '건은 전부 ' + esc(bnNonzero) + ' — ' + esc(bnZero) + '는 0건입니다. 그래서 이 앱은 제목 3안에 사람들이 <b>네이버에 실제로 검색하는 말</b>(자동완성)을 엮습니다.</p></div></li>'
       + '</ol>'
-      + '<p class="fp-foot">함께 보기 — 같은 질문에 6개 AI가 인용한 글 <b>' + fmtN(o.urls) + '개</b> 중 ' + fmtN(o.single) + '개(' + o.singlePct + '%)는 단 한 AI만 인용 · 3주 내내 인용된 제목 ' + (th.kept || '') + '개(' + (th.survPct || '') + '%) · 구글 AI 개요 출처 없음 ' + (g ? g.missedPct : '—') + '% · 인용 상위 100개 출처 중 <b>' + (s.top100.types[0] ? s.top100.types[0].domains : 0) + '개</b>가 ' + esc(s.top100.types[0] ? s.top100.types[0].ko : '') + '</p>'
+      + '<p class="fp-rules"><b class="fp-rules-t">제목 수명 3법칙</b> ① 물음표를 붙이면 <b>' + (qq.survPct && yr.survPct ? (Math.round(yr.survPct / qq.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 질문형 ' + qq.survPct + '% vs 최신·연도 ' + yr.survPct + '% ② 60자를 넘기면 수명이 <b>1/3</b> — ' + len60.survPct + '% vs 20~29자 ' + len20.survPct + '% ③ 3개 이상 답변이 인용하면 <b>' + (r3.survPct && r1.survPct ? (Math.round(r3.survPct / r1.survPct * 10) / 10) : '—') + '배</b> 오래 산다 — ' + r3.survPct + '% vs 1개 ' + r1.survPct + '%</p>'
+      + '<p class="fp-foot">함께 보기 — 같은 질문에 6개 AI가 인용한 글 <b>' + fmtN(o.urls) + '개</b> 중 ' + fmtN(o.single) + '개(' + o.singlePct + '%)는 단 한 AI만 인용 · 3주 내내 인용된 제목 ' + (th.kept || '') + '개(' + (th.survPct || '') + '%) · 구글 AI 개요 출처 없음 ' + (g ? g.missedPct : '—') + '% · 인용 상위 100개 출처 중 ' + (s.top100.types[0] ? s.top100.types[0].domains : 0) + '개가 ' + esc(s.top100.types[0] ? s.top100.types[0].ko : '') + '</p>'
       + '<details class="raw fp-raw"><summary>이번 주 1면 수치의 API 원시값 보기 (검증용)</summary><pre>' + esc(raw.join('\n')) + '</pre></details>'
       + '</section>';
   }
@@ -728,7 +729,11 @@
     var tips = [];
     var l60 = (l.length || [])[4];
     if (t.length >= 60 && l60) tips.push("길이 " + t.length + "자 — 60자 이상 제목은 1주 생존율 " + l60.survPct + "%(" + l60.n + "개 중 " + l60.kept + "개). 20~39자로 줄이세요.");
-    if (ids.indexOf("q") >= 0 && qg) tips.push("질문형은 " + qg.survPct + "%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "%로.");
+    if (ids.indexOf("q") >= 0 && qg) {
+      var noqR = ids.filter(function (id) { return id !== "q"; });
+      var gp2R = noqR.length ? ideLifePct({ match: noqR }) : null;
+      tips.push("질문형은 " + qg.survPct + "%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "%로." + (gp2R != null && gp2R > gp ? " (질문형을 떼면 예상 " + gp + "% → " + gp2R + "%)" : ""));
+    }
     if (!tips.length) tips.push("수명이 긴 문법은 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "% · 가이드·정리 " + (gramSurv("guide") ? gramSurv("guide").survPct : "") + "% — 오늘 제목에 하나 더해 보세요.");
     tips.push("3개 이상 답변이 인용한 제목은 " + (l.responses[2] ? l.responses[2].survPct : "") + "% 생존, 1개 답변만이면 " + (l.responses[0] ? l.responses[0].survPct : "") + "% — 여러 AI·답변에 함께 걸리는 제목이 오래 삽니다.");
     F(400, 25, SERIF); ctx.fillStyle = INK;
@@ -1061,6 +1066,11 @@
       if (qg && qg.survPct <= 30) tip += '질문형은 ' + qg.survPct + '%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '%로 바꿔 보세요. ';
       else if (ids.indexOf('year') < 0 && ids.indexOf('cmp') < 0 && ids.indexOf('guide') < 0) tip += '수명이 긴 문법은 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '% · 가이드·정리 ' + (gg ? gg.survPct : '') + '%입니다. ';
       if (tip) out += '<p class="life-tip">' + esc(tip.trim()) + '</p>';
+      var noq = ids.filter(function (id) { return id !== 'q'; });
+      if (ids.indexOf('q') >= 0 && noq.length) {
+        var gp2 = ideLifePct({ match: noq });
+        if (gp2 != null && gp2 > gp) out += '<p class="life-tip life-sim">질문형을 떼면 1주 수명 예상 <b>' + gp + '% → ' + gp2 + '%</b> (+' + (Math.round((gp2 - gp) * 10) / 10) + '%p)</p>';
+      }
       out += '<div class="report-acts"><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">검사 결과 링크 복사</button><span class="report-note">검사서는 1080×1350 이미지 · 링크를 열면 같은 제목의 수명 검사가 바로 열립니다</span></div>';
     }
     return out;

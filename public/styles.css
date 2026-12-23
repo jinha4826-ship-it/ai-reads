@@ -343,3 +343,8 @@ section { margin: 0 0 30px; }
 .rbtn { border: 1px solid var(--ink); background: var(--paper-2); padding: 5px 9px; font-size: 12px; font-weight: 600; }
 .rbtn:hover { background: var(--ink); color: var(--paper); }
 .report-note { font-size: 10.5px; color: var(--muted); }
+
+.fp-rules { margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--red); background: rgba(200,65,43,.05); font-size: 13px; line-height: 1.6; color: var(--ink); }
+.fp-rules-t { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; background: var(--red); color: var(--paper); padding: 2px 6px 1px; margin-right: 6px; vertical-align: 1px; }
+.fp-rules b { font-family: var(--serif); font-weight: 700; color: var(--red); }
+.life-sim b { font-family: var(--mono); color: var(--red); }

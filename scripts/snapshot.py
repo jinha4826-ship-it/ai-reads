@@ -228,6 +228,16 @@ def main():
     except Exception as e:
         print("findings 실패:", e, file=sys.stderr)
 
+    # 4-5) 제목 수명: 과거 2주 citations(없는 주만) → lifespan.json → 주간 수명 캘린더 /feed.ics
+    for name in ("fetch_history", "lifespan", "build_feed"):
+        try:
+            mod = __import__(name)
+            mod.main()
+        except SystemExit as e:
+            print(name, "종료:", e, file=sys.stderr)
+        except Exception as e:
+            print(name, "실패:", e, file=sys.stderr)
+
     # 5) 첫 페인트 즉시 렌더용 부트 파일 갱신 (public/data/bootstrap.js)
     try:
         from build_bootstrap import build as build_bootstrap
