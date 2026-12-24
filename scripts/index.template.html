@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#17150f">
-  <title>AI가 싸우는 질문 · AI 인용 부고장 — 6개 AI가 같은 질문에 서로 다른 답을 내는 순간 | AI가 인용한 제목</title>
-  <meta name="description" content="같은 질문에 6개 AI가 1위로 꼽은 브랜드가 6갈래로 갈렸다. 이번 주 AI가 버린 출처 142곳, 전 지수 상위 100개 중 8곳 퇴출. GenRank.com 주간 인용 데이터로 모델 간 대결과 부고장을 매주 갱신하고, 살아남은 제목 문법으로 내 글 제목 3안과 1주 수명까지 검사합니다. 출처: GenRank.com">
+  <title>AI가 인용한 제목 — 제목 수명 작명소: 6개 AI 인용 제목의 1주 생존율로 내 글 제목 짓기</title>
+  <meta name="description" content="글을 다 쓰고 제목 칸 앞에서 멈춘 1인 블로거를 위해, 6개 AI가 실제로 인용한 글 제목 1,757개를 4개 측정 주 추적해 문법별 ‘제목 수명(1주 생존율)’을 재고 내 주제어로 수명이 긴 제목 3안을 짓는 작명소. 제목 수명 검사, 네이버 자동완성 사람 검색어 결합, 발행·수명 점검 캘린더(.ics), 1면 카드. 출처: GenRank.com">
   <link rel="canonical" href="https://ai-reads.pages.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AI가 인용한 제목">
-  <meta property="og:title" content="AI가 싸우는 질문 · AI 인용 부고장 — 같은 질문에 여섯 개의 1등">
-  <meta property="og:description" content="6개 AI가 1위로 꼽은 브랜드가 6갈래로 갈린 질문, 지난주 상위 100위에서 이번 주 사라진 출처 8곳. GenRank.com 주간 인용 데이터로 매주 갱신 — 출처: GenRank.com">
+  <meta property="og:title" content="AI가 인용한 제목 — 제목 수명 작명소: 1주 생존율로 짓는 내 글 제목">
+  <meta property="og:description" content="AI가 인용한 제목의 1주 수명은 27.4% — 최신·연도 38.6% vs 질문형 24.9%. 주제어를 넣으면 수명이 긴 인용 제목 문법으로 제목 3안이 나오고, 제목 수명 검사·네이버 자동완성 검색어 결합·발행·수명 점검 캘린더가 이어집니다. 출처: GenRank.com">
   <meta property="og:url" content="https://ai-reads.pages.dev/">
   <meta property="og:image" content="https://ai-reads.pages.dev/og.png">
   <meta property="og:image:width" content="1200">
@@ -19,14 +19,14 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%2317150f'/%3E%3Ccircle cx='32' cy='32' r='13' fill='none' stroke='%23f6f1e6' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23c8412b'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/responsive.css">
-  <!-- 첫 페인트 즉시 렌더용 부트 데이터(대결·부고장·기본 카테고리 스냅샷·모델·측정 주) — 네트워크 대기 없이 동기 실행 -->
+  <!-- 첫 페인트 즉시 렌더용 부트 데이터(기본 카테고리 스냅샷·모델·측정 주·이번 주 1면 발견) — 네트워크 대기 없이 동기 실행 -->
   <script src="/data/bootstrap.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
 <div class="wrap">
 
-  <noscript><p class="noscript">JavaScript를 끄고 보셔도 이 페이지에는 첫 화면의 AI가 싸우는 질문(대결 카드)과 AI 인용 부고장, 내 제목 짓기(주제어 입력칸·제목 3안), 이번 주 인용 제목 수치가 미리 그려져 있습니다. AI를 바꿔 견주고 대결 카드 PNG·공유 링크·제목 복사·캘린더(.ics)를 쓰려면 JavaScript를 켜 주세요.</p></noscript>
+  <noscript><p class="noscript">JavaScript를 끄고 보셔도 이 페이지에는 첫 화면의 주제어 입력칸·제목 3안, 이번 주 1면 발견, 이번 주 인용 제목 수치·문법·질문별 인용 제목이 미리 그려져 있습니다. 주제어를 바꿔 제목을 새로 짓고 복사·저장·캘린더(.ics)·1면 카드를 쓰려면 JavaScript를 켜 주세요.</p></noscript>
 
   <header class="mast">
     <div class="mast-row">
@@ -34,9 +34,8 @@
       <span class="mast-date" id="issueDate">2026년 52호 · 화요일</span>
     </div>
     <h1 class="nameplate">AI가 인용한 제목</h1>
-    <p class="tagline">여섯 AI가 <em>같은 질문</em>에 서로 다른 답을 내는 순간과, 지난주까지 읽던 <em>출처가 사라진</em> 순간을 매주 기록합니다. 주제어를 넣으면 살아남은 제목 문법으로 내 제목 3안도 짓습니다.</p>
+    <p class="tagline">여섯 AI가 <em>실제로 읽은 글의 제목</em>을 주마다 추적해 <em>제목 수명</em>을 재고, 내 글 제목과 <em>1면 카드</em>를 짓습니다.</p>
     <div class="weekline" id="weekline"><!--slot:weekline--></div>
-    <nav class="mastnav" aria-label="바로 가기"><a href="#battle">01 AI가 싸우는 질문</a><a href="#obit">02 AI 인용 부고장</a><a href="#lab">03 내 제목 짓기</a><a href="#front">04 제목 수명</a></nav>
   </header>
 
   <div id="netnote" class="netnote" aria-live="polite"></div>
@@ -46,17 +45,17 @@
     <details class="howto">
       <summary>처음이신가요? — 30초 사용법</summary>
       <ol>
-        <li><b>01 AI가 싸우는 질문</b> — 같은 질문에 6개 AI가 추천한 브랜드 1~5순위를 맞댑니다. 카테고리별 6대 격전 중 하나를 고르고, <b>AI 이름(왼쪽·오른쪽 선택칸)</b>을 바꿔 다른 짝으로 견줍니다. 두 AI가 함께 올린 브랜드 수와 겹침률이 바로 나오고, <b>대결 카드 PNG</b>와 <b>공유 링크(?q=)</b>로 그대로 보낼 수 있습니다.</li>
-        <li><b>02 AI 인용 부고장</b> — 지난주 인용 상위 목록에 있다가 이번 주 사라진 출처를 기록합니다. 전 지수 상위 100개 출처의 6주 추이, 대표 6개 카테고리의 퇴출 도메인, 그리고 “어떤 곳이 먼저 떠나는가”(1개 AI만 인용·최신·연도 없음·유형) 부검 리포트입니다.</li>
-        <li><b>03 내 제목 짓기</b> — <b>주제어</b>를 적으면 6개 AI가 실제로 인용한 글 제목에서 뽑은 문법으로 <b>제목 3안</b>이 바뀝니다. 제목마다 <b>1주 생존율</b>(다음 주에도 인용될 비율 — 4개 측정 주 추적)이 붙고, <b>네이버 자동완성</b> 검색어를 결합할 수 있습니다. <b>제목 복사 · 발행·수명 점검 캘린더(.ics) · 제목 저장 · 1면 카드</b>로 이어지고, <b>내 제목 수명 검사</b>에 지금 쓰려는 제목을 넣으면 등급과 수명 연장안 3개가 나옵니다.</li>
-        <li><b>04 이번 주 1면 — 제목 수명</b>: AI가 인용한 제목의 1주 수명은 27.4%, 최신·연도 38.6% vs 질문형 24.9%, 3개 이상 답변이 인용한 제목 73.5% 생존, 60자 이상 제목 12.5% 생존. 그 아래 05 인용 제목 수치 · 06 질문별 보기 · 07 1면 카드 · 08 문법 · 09 전체 목록이 이어집니다. 다음 측정 주(매주 일요일 00:00 KST)에 모든 수치가 바뀝니다.</li>
+        <li>첫 화면 <b>01 내 제목 짓기</b>에서 <b>주제어</b>를 적으면, 6개 AI가 실제로 인용한 글 제목에서 뽑은 문법으로 <b>제목 3안</b>이 바로 바뀝니다. 제목마다 <b>1주 생존율</b>(다음 주에도 인용될 비율 — 4개 측정 주·직접 추적)과 등급이 붙고, 바로 아래 <b>네이버 자동완성</b>의 실제 검색어를 제목에 결합할 수 있습니다.</li>
+        <li><b>제목 복사</b> · <b>발행·수명 점검 캘린더(.ics)</b> · <b>제목 저장</b>으로 이어서 하고, 마음에 드는 안을 <b>1면 카드</b>로 뽑아 PNG로 내려받아 블로그 대표 이미지·SNS에 씁니다. ‘실제 인용 예’를 펼치면 그 문법이 실제로 인용된 제목과 출처가 보입니다.</li>
+        <li>그 바로 아래 <b>02 이번 주 1면</b>에서 <b>제목 수명</b> 실측 발견을 봅니다 — AI가 인용한 제목의 1주 수명은 27.4%, 최신·연도 38.6% vs 질문형 24.9%, 3개 이상 답변이 인용한 제목 73.5% 생존, 60자 이상 제목 12.5% 생존. 카테고리 칩·검색으로 다른 카테고리 데이터로도 지어 봅니다.</li>
+        <li>아래 <b>내 제목 수명 검사</b>에 지금 쓰려는 제목을 넣으면 문법·1주 생존율·등급을 보여 주고, <b>06 문법</b>에서 문법마다 1주 생존율을 확인합니다. 다음 측정 주(매주 일요일 00:00 KST)에 문법 생존율이 바뀝니다.</li>
       </ol>
     </details>
   </div>
 
   <footer class="foot">
     <p class="foot-src">데이터 출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a> 한국어 주간 지수 API v2 · <a href="https://www.genrank.com/api/v2/docs.md" target="_blank" rel="noopener">API 문서</a> · 측정 주 <span id="footWeek">2026-12-20</span></p>
-    <p class="foot-note"><a href="/design/">디자인 사양</a> · 화면의 모든 수치는 GenRank API v2 응답(카테고리 인용 도메인·페이지 제목·질문별 추천 엔티티·전체 출처)에서 계산했고 가공하지 않았습니다. 제목 3안은 인용된 제목의 문법을 조합한 ‘작명 예시’이며 실제 인용을 보장하지 않습니다. <a href="https://www.genrank.com/ko-kr/contest" target="_blank" rel="noopener">GenRank.com 공모전</a> 개발 트랙 출품작입니다.</p>
+    <p class="foot-note"><a href="/design/">디자인 사양</a> · 화면의 모든 수치는 GenRank API v2 응답(카테고리 인용 도메인·페이지 제목·질문별 인용·전체 출처)에서 계산했고 가공하지 않았습니다. 제목 3안은 인용된 제목의 문법을 조합한 ‘작명 예시’이며 실제 인용을 보장하지 않습니다. <a href="https://www.genrank.com/ko-kr/contest" target="_blank" rel="noopener">GenRank.com 공모전</a> 개발 트랙 출품작입니다.</p>
     <nav class="dirnav" id="dirnav" aria-label="질문별·카테고리별 주소 목록"><!--slot:dirnav--></nav>
   </footer>
 </div>

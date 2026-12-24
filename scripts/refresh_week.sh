@@ -10,11 +10,6 @@ cd "$(dirname "$0")/.."
 #    → 이어서 add_qresults.py(질문별 /questions/{slug}/results) → findings.py → lifespan.py → build_feed.py → build_bootstrap.py
 python3 scripts/snapshot.py
 
-# 1-0) AI 인용 부고장: /sources 과거 주(top 100) → 퇴출 도메인·부검 / AI가 싸우는 질문: 질문별 추천 엔티티 대결
-python3 scripts/fetch_sources_history.py
-python3 scripts/obituary.py
-python3 scripts/battles.py
-
 # 1-1) 제목 수명: 과거 2주 citations(없는 주만 내려받음) → 4개 측정 주 추적 1주 생존율 → 주간 수명 캘린더 피드
 python3 scripts/fetch_history.py
 python3 scripts/lifespan.py
