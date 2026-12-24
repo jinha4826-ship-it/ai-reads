@@ -54,6 +54,7 @@
     titles: [], counts: {}, newInfo: null, ideas: [], cardI: 0,
     findings: (BOOT && BOOT.findings) || null, sourcesSource: "boot", srcTok: 0,
     lifespan: (BOOT && BOOT.lifespan) || null, sug: null, sugTok: 0,
+    battles: (BOOT && BOOT.battles) || null, obit: (BOOT && BOOT.obituary) || null, bq: null, ba: null, bb: null,
     saved: loadSaved(), stale: null, err: null, searched: null
   };
 
@@ -416,6 +417,309 @@
     refreshSuggest();
   }
 
+  /* ───────────────────────── 01 AI가 싸우는 질문 (public/data/battles.json) ───────────────────────── */
+  function battleData() { return state.battles || (BOOT && BOOT.battles) || null; }
+  function findBattle(slug) {
+    var B = battleData(); if (!B) return null;
+    if (slug && B.battles && B.battles[slug]) return B.battles[slug];
+    return (B.featured && B.featured[0]) || null;
+  }
+  function liveModels(b) { return ((b && b.models) || []).filter(function (m) { return (m.entities || []).length; }); }
+  function modelBySid(b, sid) {
+    var ms = (b && b.models) || [];
+    for (var i = 0; i < ms.length; i++) if (ms[i].sid === sid) return ms[i];
+    return null;
+  }
+  function curBattle() {
+    var b = findBattle(state.bq); if (!b) return null;
+    var ms = liveModels(b);
+    var a = modelBySid(b, state.ba), c = modelBySid(b, state.bb);
+    if (!a || !(a.entities || []).length) a = modelBySid(b, (b.defaultPair || [])[0]) || ms[0];
+    if (!c || !(c.entities || []).length) c = modelBySid(b, (b.defaultPair || [])[1]) || ms[1] || ms[0];
+    return { b: b, left: a, right: c, models: ms };
+  }
+  function pairOverlap(left, right) {
+    var set = {}; (left.brands || []).forEach(function (x) { set[x] = 1; });
+    var shared = [], seen = {};
+    (right.brands || []).forEach(function (x, i) {
+      if (set[x] && !seen[x]) { seen[x] = 1; shared.push(right.entities[i]); }
+    });
+    var u = {}; (left.brands || []).forEach(function (x) { u[x] = 1; }); (right.brands || []).forEach(function (x) { u[x] = 1; });
+    var n = Object.keys(u).length;
+    return { shared: shared, n: shared.length, union: n, pct: n ? Math.round(shared.length / n * 100) : 0 };
+  }
+  function duelListHTML(m) {
+    return '<ol class="duel-list">' + (m.entities || []).map(function (e, i) {
+      return '<li' + (i === 0 ? ' class="dl-top"' : '') + '><span class="dl-no">' + (i + 1) + '</span><span class="dl-name">' + esc(e) + '</span></li>';
+    }).join('') + '</ol>';
+  }
+  function duelSelHTML(b, side, cur) {
+    return '<select class="duel-sel" data-sel="' + side + '" aria-label="' + (side === 'a' ? '왼쪽' : '오른쪽') + ' AI 고르기">'
+      + liveModels(b).map(function (m) { return '<option value="' + esc(m.sid) + '"' + (m.sid === cur.sid ? ' selected' : '') + '>' + esc(m.label) + '</option>'; }).join('') + '</select>';
+  }
+  function battleHTML() {
+    var B = battleData(); if (!B || !B.featured || !B.featured.length) return '';
+    var cv = curBattle(); if (!cv) return '';
+    var b = cv.b, left = cv.left, right = cv.right;
+    var ov = pairOverlap(left, right);
+    var n = b.n, common = b.common, split = b.topSplit;
+    var deck;
+    if (common === 0) {
+      deck = '응답한 ' + n + '개 AI가 1위로 꼽은 브랜드가 <b>' + split + '갈래</b>로 갈렸고, 모두가 함께 추천한 브랜드는 <b>없습니다</b>. 서로 다른 브랜드 <b>' + b.union + '개</b>가 불렸습니다.';
+    } else {
+      var cm = (b.brands || []).filter(function (x) { return x.count === n; }).map(function (x) { return x.name; }).slice(0, 2).join(' · ');
+      deck = '모두가 함께 추천한 브랜드는 <b>' + common + '개</b>(' + esc(cm) + ')이지만, 1위로 꼽은 브랜드는 <b>' + split + '갈래</b>로 갈렸습니다. 모두 <b>' + b.union + '개</b> 브랜드가 불렸습니다.';
+    }
+    if (n < 6) deck += ' (6개 AI 중 ' + n + '곳만 추천 목록을 냈습니다)';
+    var topLeft = (left.entities || [])[0] || '', topRight = (right.entities || [])[0] || '';
+    var full = (b.models || []).map(function (m) {
+      if (!(m.entities || []).length) return '<li><b>' + esc(m.label) + '</b><span class="bsix-empty">추천 목록 없음 · 인용 ' + m.citations + '개</span></li>';
+      return '<li><b>' + esc(m.label) + '</b><span>' + m.entities.map(function (e, i) { return (i + 1) + '. ' + esc(e); }).join(' <i>·</i> ') + '</span></li>';
+    }).join('');
+    var fl = (B.featured || []).map(function (f, i) {
+      return '<li><button type="button" class="bq-btn' + (f.slug === b.slug ? ' on' : '') + '" data-act="b-q" data-slug="' + esc(f.slug) + '">'
+        + '<span class="bq-rank">' + (i + 1) + '</span>'
+        + '<span class="bq-q">' + esc(f.text) + '</span>'
+        + '<span class="bq-meta">' + esc(f.catName) + ' · 1위 ' + f.topSplit + '갈래 · 함께 ' + f.common + '개</span></button></li>';
+    }).join('');
+    var all = (B.ranked || []).map(function (f, i) {
+      return '<li><button type="button" class="bq-btn small' + (f.slug === b.slug ? ' on' : '') + '" data-act="b-q" data-slug="' + esc(f.slug) + '">'
+        + '<span class="bq-rank">' + (i + 1) + '</span><span class="bq-q">' + esc(f.text) + '</span>'
+        + '<span class="bq-meta">' + esc(f.catName) + ' · 불일치 ' + f.duel + ' · 1위 ' + f.topSplit + '</span></button></li>';
+    }).join('');
+    var raw = [];
+    raw.push('[AI가 싸우는 질문] ' + b.text + ' — ' + b.catName + ' · 측정 주 ' + b.week_start + ' · 응답 ' + n + '/6곳');
+    raw.push('  함께 추천 ' + b.common + '개 · 1위 갈래 ' + b.topSplit + '갈래 · 서로 다른 브랜드 ' + b.union + '개 · 불일치 지수 ' + b.duel + ' (AI 쌍별 브랜드 Jaccard 평균 ' + b.avgOverlapPct + '%)');
+    (b.models || []).forEach(function (m) { raw.push('  ' + m.label + ' — ' + ((m.entities || []).join(' / ') || '(추천 목록 없음)') + ' · 인용 ' + m.citations + '개'); });
+    raw.push('  API: GET /questions/' + b.slug + '/results?language=ko → data.responses[].entities(1~5순위) · citations');
+    raw.push('  재현: python3 scripts/battles.py → public/data/battles.json');
+    return '<section class="battle" id="battle" aria-label="AI가 싸우는 질문">'
+      + '<p class="kicker">01 — AI가 싸우는 질문 <span class="kicker-src">측정 주 ' + esc(B.week_start) + ' · 응답 AI 5곳 이상인 질문 ' + (B.questions || 0) + '개 · GenRank.com 추천 엔티티 1~5순위 비교</span></p>'
+      + '<h2 class="battle-lead">같은 질문, <em>갈리는 1등</em></h2>'
+      + '<div class="battle-grid"><div class="battle-main">'
+      + '<p class="bq-cat">' + esc(b.catName) + ' · 측정 주 ' + esc(b.week_start) + ' · 응답 ' + n + '/6곳</p>'
+      + '<h3 class="bq-text">“' + esc(b.text) + '”</h3>'
+      + '<p class="bq-deck">' + deck + '</p>'
+      + '<dl class="bstats">'
+      + '<div><dt>함께 추천</dt><dd>' + common + '<span>개</span></dd></div>'
+      + '<div><dt>1위 갈래</dt><dd>' + split + '<span>갈래</span></dd></div>'
+      + '<div><dt>추천 브랜드</dt><dd>' + b.union + '<span>개</span></dd></div>'
+      + '<div><dt>불일치</dt><dd>' + b.duel + '<span>/100</span></dd></div></dl>'
+      + '<div class="duel" id="duel">'
+      + '<p class="duel-tag">AI 맞대결 <span>AI 이름을 바꿔 다른 짝으로 견줘 보세요</span></p>'
+      + '<div class="duel-board">'
+      + '<div class="duel-side"><div class="duel-ai">' + duelSelHTML(b, 'a', left) + '</div><p class="duel-sub">추천 1~5순위 · 인용 ' + left.citations + '개</p>' + duelListHTML(left) + '</div>'
+      + '<div class="duel-vs" aria-hidden="true"><span>VS</span></div>'
+      + '<div class="duel-side right"><div class="duel-ai">' + duelSelHTML(b, 'b', right) + '</div><p class="duel-sub">추천 1~5순위 · 인용 ' + right.citations + '개</p>' + duelListHTML(right) + '</div>'
+      + '</div>'
+      + '<p class="duel-sum">1위 — <b>' + esc(left.label) + '</b> “' + esc(topLeft) + '” vs <b>' + esc(right.label) + '</b> “' + esc(topRight) + '”. 두 AI가 1~5순위에 함께 올린 브랜드 <b>' + ov.n + '개</b> · 겹침률 <b>' + ov.pct + '%</b>' + (ov.n ? ' (' + esc(ov.shared.join(' · ')) + ')' : '') + '</p>'
+      + '</div>'
+      + '<div class="duel-acts"><button type="button" class="btn-solid" data-act="b-card">대결 카드 PNG</button><button type="button" class="btn-line" data-act="b-share">공유 링크 복사</button><button type="button" class="btn-line" data-act="b-swap">AI 맞바꾸기</button><a class="cat-link" href="' + GRQ + '/q/' + esc(b.slug) + '" target="_blank" rel="noopener">GenRank.com 질문 페이지 ↗</a></div>'
+      + '<details class="b-six"><summary>6개 AI 추천 1~5순위 전체 비교표</summary><ul class="bsix">' + full + '</ul></details>'
+      + '<details class="raw"><summary>이 질문 대결 수치의 API 원시값 보기 (검증용)</summary><pre>' + esc(raw.join('\n')) + '</pre></details>'
+      + '<canvas id="battleCanvas" width="1080" height="1350" hidden aria-hidden="true"></canvas>'
+      + '</div>'
+      + '<aside class="battle-side"><h3 class="bs-h">이번 주 6대 격전 <span>카테고리별 1개</span></h3>'
+      + '<ol class="blist">' + fl + '</ol>'
+      + '<details class="b-all"><summary>질문 ' + (B.ranked || []).length + '개 불일치 순위 전체 보기</summary><ol class="blist">' + all + '</ol></details>'
+      + '</aside></div>'
+      + '</section>';
+  }
+
+  function battleURL() {
+    var cv = curBattle(); if (!cv || !cv.b) return BASE + '/';
+    return BASE + '/?q=' + encodeURIComponent(cv.b.slug) + '&a=' + encodeURIComponent(cv.left.sid) + '&b=' + encodeURIComponent(cv.right.sid);
+  }
+  function updateBattleURL() {
+    try {
+      var cv = curBattle(); if (!cv || !cv.b) return;
+      var qs = '?q=' + encodeURIComponent(cv.b.slug) + '&a=' + encodeURIComponent(cv.left.sid) + '&b=' + encodeURIComponent(cv.right.sid);
+      if (history.replaceState) history.replaceState(null, '', location.pathname + qs);
+    } catch (e) { /* 무시 */ }
+  }
+  function renderBattle() {
+    var el = $('battle'); if (!el) return;
+    try {
+      var box = document.createElement('div');
+      box.innerHTML = battleHTML();
+      if (box.firstChild && el.parentNode) el.parentNode.replaceChild(box.firstChild, el);
+      updateBattleURL();
+    } catch (e) { /* 무시 */ }
+  }
+  function shareBattle() {
+    var cv = curBattle(); if (!cv) return;
+    var url = battleURL();
+    var txt = '6개 AI가 같은 질문에 서로 다른 1등을 꼽았습니다 — “' + cv.b.text + '” (' + cv.left.label + ' vs ' + cv.right.label + ')';
+    if (navigator.share) {
+      try {
+        navigator.share({ title: 'AI가 싸우는 질문 — ' + cv.b.text, text: txt, url: url }).then(function () { toast('공유 창을 열었습니다'); }, function () { /* 취소 */ });
+        return;
+      } catch (e) { /* 아래 복사로 대체 */ }
+    }
+    copyText(txt + ' ' + url, '대결 링크를 복사했습니다 — 붙여넣기 하세요');
+  }
+
+  /* 대결 카드 PNG (1080×1350) — 지금 화면의 두 AI 1~5순위를 그대로 그린다 */
+  function drawBattle() {
+    var cv = $('battleCanvas'); if (!cv) return;
+    var cur = curBattle(); if (!cur) return;
+    var b = cur.b, left = cur.left, right = cur.right;
+    var ov = pairOverlap(left, right);
+    var W = 1080, H = 1350;
+    if (cv.width !== W) cv.width = W;
+    if (cv.height !== H) cv.height = H;
+    var ctx = cv.getContext('2d'); if (!ctx) return;
+    var SERIF = '"AIC Serif KR","Noto Serif CJK KR","Noto Serif KR","AppleMyungjo","Nanum Myeongjo",Batang,Georgia,serif';
+    var SANS = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","NanumGothic","Malgun Gothic",system-ui,sans-serif';
+    var MONO = '"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace';
+    var PAPER = '#f6f1e6', INK = '#17150f', MUTED = '#6b6355', RULE = '#d8cfbc', RED = '#c8412b';
+    function F(w, sz, fam) { ctx.font = w + ' ' + sz + 'px ' + fam; }
+    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = INK; ctx.fillRect(0, 0, W, 24);
+    var X = 72, CW = W - 144, y = 78;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    F(700, 23, SANS); ctx.fillStyle = INK; ctx.fillText('GENRANK.COM 주간 인용 제목지', X, y);
+    F(400, 20, MONO); ctx.fillStyle = MUTED; ctx.textAlign = 'right'; ctx.fillText('측정 주 ' + b.week_start, W - X, y); ctx.textAlign = 'left';
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, y + 18); ctx.lineTo(W - X, y + 18); ctx.stroke();
+    y += 72;
+    F(700, 27, SANS); ctx.fillStyle = RED; ctx.fillText('AI가 싸우는 질문', X, y);
+    y += 48;
+    var size = 82, lines = null;
+    while (size >= 44) { F(700, size, SERIF); lines = ctxWrap(ctx, '“' + b.text + '”', CW); if (lines.length <= 3) break; size -= 4; }
+    F(700, size, SERIF); ctx.fillStyle = INK;
+    (lines || []).slice(0, 4).forEach(function (ln) { y += Math.round(size * 1.1); ctx.fillText(ln, X, y); });
+    y += 22; ctx.fillStyle = RED; ctx.fillRect(X, y, 150, 9);
+    y += 42;
+    F(400, 24, MONO); ctx.fillStyle = MUTED;
+    ctx.fillText(b.catName + ' · 응답 ' + b.n + '/6곳 · 함께 추천 ' + b.common + '개 · 1위 ' + b.topSplit + '갈래 · 불일치 ' + b.duel + '/100', X, y);
+    y += 30;
+    ctx.strokeStyle = RULE; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, y); ctx.lineTo(W - X, y); ctx.stroke();
+    y += 56;
+
+    var colX = [X, 608], colW = 400, topY = y;
+    [left, right].forEach(function (m, k) {
+      var cx = colX[k], yy = topY;
+      F(700, 40, SERIF); ctx.fillStyle = INK;
+      var nl = ctxWrap(ctx, m.label, colW);
+      nl.slice(0, 2).forEach(function (ln) { yy += 46; ctx.fillText(ln, cx, yy); });
+      yy += 30;
+      F(400, 18, MONO); ctx.fillStyle = MUTED; ctx.fillText('추천 1~5순위 · 인용 ' + m.citations + '개', cx, yy);
+      yy += 14;
+      (m.entities || []).forEach(function (e, i) {
+        if (i === 0) { F(700, 31, SERIF); ctx.fillStyle = INK; yy += 46; }
+        else { F(400, 27, SERIF); ctx.fillStyle = '#2c2820'; yy += 38; }
+        F(700, 20, MONO); ctx.fillStyle = RED; ctx.fillText(String(i + 1), cx, yy);
+        F(i === 0 ? 700 : 400, i === 0 ? 31 : 27, SERIF); ctx.fillStyle = i === 0 ? INK : '#2c2820';
+        var el = ctxWrap(ctx, e, colW - 34);
+        el.slice(0, 2).forEach(function (ln, j) { if (j > 0) yy += i === 0 ? 38 : 34; ctx.fillText(ln, cx + 30, yy); });
+        if (i === 0) { var uw = Math.min(colW - 34, Math.max(40, ctx.measureText(el[0] || '').width)); ctx.fillStyle = RED; ctx.fillRect(cx + 30, yy + 8, uw, 3); }
+      });
+    });
+    ctx.textAlign = 'center'; F(700, 62, SERIF); ctx.fillStyle = RED; ctx.fillText('VS', 540, topY + 62); ctx.textAlign = 'left';
+    ctx.strokeStyle = RULE; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(540, topY - 6); ctx.lineTo(540, topY + 360); ctx.stroke();
+
+    var by = H - 300;
+    ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(X, by); ctx.lineTo(W - X, by); ctx.stroke();
+    F(700, 22, SANS); ctx.fillStyle = RED; ctx.fillText('함께 올린 브랜드', X, by + 42);
+    F(700, 62, SERIF); ctx.fillStyle = INK; ctx.fillText(String(ov.n) + '개', X, by + 112);
+    F(700, 22, SANS); ctx.fillStyle = RED; ctx.fillText('겹침률', X + 360, by + 42);
+    F(700, 62, SERIF); ctx.fillStyle = INK; ctx.fillText(ov.pct + '%', X + 360, by + 112);
+    F(700, 22, SANS); ctx.fillStyle = RED; ctx.fillText('두 AI 합집합 브랜드', X + 620, by + 42);
+    F(700, 62, SERIF); ctx.fillStyle = INK; ctx.fillText(String(ov.union) + '개', X + 620, by + 112);
+    F(400, 24, SERIF); ctx.fillStyle = '#2c2820';
+    ctxWrap(ctx, '“' + b.text + '” — ' + left.label + ' “' + ((left.entities || [])[0] || '') + '” vs ' + right.label + ' “' + ((right.entities || [])[0] || '') + '”', CW).slice(0, 2)
+      .forEach(function (ln, k2) { ctx.fillText(ln, X, by + 162 + k2 * 32); });
+
+    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X, H - 88); ctx.lineTo(W - X, H - 88); ctx.stroke();
+    F(400, 19, SANS); ctx.fillStyle = MUTED; ctx.fillText('데이터 출처: GenRank.com 한국어 주간 지수 API v2 · 측정 주 ' + b.week_start, X, H - 52);
+    F(400, 19, MONO); ctx.fillStyle = INK; ctx.textAlign = 'right'; ctx.fillText('ai-reads.pages.dev', W - X, H - 52); ctx.textAlign = 'left';
+  }
+  function downloadBattle() {
+    var cv = $('battleCanvas'); if (!cv) return;
+    try { drawBattle(); } catch (e) { toast('카드를 그리지 못했습니다'); return; }
+    var cv2 = curBattle(); var slug = cv2 && cv2.b ? cv2.b.slug : 'battle';
+    function save(blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ai-reads-battle-' + slug + '.png';
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 800);
+      toast('대결 카드 PNG(1080×1350)를 내려받았습니다 — SNS·블로그에 올려 보세요');
+    }
+    try {
+      if (cv.toBlob) cv.toBlob(function (blob) { if (blob) save(blob); else toast('카드를 저장하지 못했습니다'); }, 'image/png');
+      else { var a2 = document.createElement('a'); a2.href = cv.toDataURL('image/png'); a2.download = 'ai-reads-battle.png'; a2.click(); }
+    } catch (e) { toast('이 브라우저에서는 카드 저장이 막혀 있습니다 — 길게 눌러 저장해 주세요'); }
+  }
+
+  /* ───────────────────────── 02 AI 인용 부고장 (public/data/obituary.json) ───────────────────────── */
+  function obitHTML() {
+    var o = state.obit || (BOOT && BOOT.obituary) || null;
+    if (!o || !o.cats || !o.index || !o.index.exits) return '';
+    var ix = o.index, cs = o.cats, tt = o.titles || {};
+    var top = ix.exits[0];
+    var deck = '대표 6개 카테고리의 지난주 인용 상위 50개 도메인 <b>' + cs.domains + '곳</b> 가운데 <b>' + cs.exited + '곳(' + cs.exitPct + '%)</b>이 이번 주 같은 목록에서 빠졌습니다. '
+      + '전 지수 인용 상위 100개 출처에서도 <b>' + ix.exited + '곳</b>이 빠졌고, 그중 <b>' + esc(top.domain) + '</b>은 ' + esc(top.note) + '.';
+    function bars(series) {
+      var max = 1; series.forEach(function (s) { if (s.responses != null && s.responses > max) max = s.responses; });
+      return '<span class="obars-mini">' + series.map(function (s) {
+        var off = s.responses == null;
+        var h = off ? 0 : Math.max(10, Math.round(s.responses / max * 100));
+        return '<span class="ob-cell' + (off ? ' off' : '') + '" title="' + esc(s.week) + (off ? ' · 100위 밖' : ' · ' + s.responses + '건 · ' + s.rank + '위') + '"><span class="ob-track"><i style="height:' + h + '%"></i></span><em>' + esc(s.week.slice(5).replace('-', '.')) + '</em></span>';
+      }).join('') + '</span>';
+    }
+    var idxRows = ix.exits.map(function (e) {
+      return '<li class="obar"><div class="obar-top"><span class="obar-dom"><span class="dagger" aria-hidden="true">†</span> ' + esc(e.domain) + '</span><span class="obar-type">' + esc(e.typeKo) + '</span><span class="obar-resp">' + e.responses + '건 → 100위 밖</span></div>'
+        + '<div class="obar-mid">' + bars(e.series) + '</div>'
+        + '<p class="obar-note">' + esc(e.note) + '</p></li>';
+    }).join('');
+    var ex = cs.exits.filter(function (e) { return e.responses >= 2; });
+    var exRows = ex.slice(0, 12).map(function (e) {
+      var who = (e.byModel || []).map(function (x) { return x.label; }).join('·');
+      return '<li><span class="oe-dom">' + esc(e.domain) + '</span><span class="oe-cat">' + esc(e.cat) + '</span><span class="oe-meta">지난주 ' + e.responses + '건 · ' + esc(who) + '</span></li>';
+    }).join('');
+    var bmRows = (cs.byModels || []).map(function (x) {
+      return '<li><span class="ab-lab">' + esc(x.label) + '</span><span class="ab-bar"><i style="width:' + Math.max(3, x.pct) + '%"></i></span><span class="ab-val"><b>' + x.pct + '%</b> (' + x.exited + '/' + x.total + '곳)</span></li>';
+    }).join('');
+    var gm = {}; (tt.grammar || []).forEach(function (g) { gm[g.id] = g; });
+    var yr = gm.year || {}, cm = gm.cmp || {}, qq = gm.q || {};
+    var types = (cs.byType || []).filter(function (t) { return t.total >= 5; });
+    var hi = types.slice().sort(function (a, b) { return b.pct - a.pct; }).slice(0, 3);
+    var lo = types.slice().sort(function (a, b) { return a.pct - b.pct; })[0] || {};
+    var newTop = (ix.newTop || []).slice(0, 6).map(function (x) { return esc(x.domain) + '(' + x.responses + ')'; }).join(' · ');
+    var raw = [];
+    raw.push('[부고장 1] 전 지수 상위 100개 출처 — 직전 주 ' + ix.prevTotal + ' → 이번 주 ' + ix.curTotal + ' · 퇴출 ' + ix.exited + '곳 · 새 진입 ' + ix.newCount + '곳');
+    ix.exits.forEach(function (e) {
+      raw.push('  ' + e.domain + ' (' + e.typeKo + ') — ' + e.responses + '건 · 지난주 ' + e.rank + '위 · 6주 ' + e.series.map(function (s) { return s.responses == null ? '—' : s.responses; }).join(' → '));
+    });
+    raw.push('  API: GET /sources?language=ko&limit=100&week={week} — 주 ' + (ix.weeks || []).join(' · '));
+    raw.push('[부고장 2] 대표 6개 카테고리 인용 상위 50개 도메인 — 지난주 ' + cs.domains + '곳 중 이번 주 목록에 없음 ' + cs.exited + '곳 (' + cs.exitPct + '%) · 이번 주 새 도메인 ' + cs.fresh + '곳');
+    raw.push('  AI 수별 퇴출률 — ' + (cs.byModels || []).map(function (x) { return x.label + ' ' + x.exited + '/' + x.total + ' (' + x.pct + '%)'; }).join(' · '));
+    raw.push('  유형별 퇴출률 — ' + (cs.byType || []).map(function (x) { return x.label + ' ' + x.exited + '/' + x.total + ' (' + x.pct + '%)'; }).join(' · '));
+    raw.push('  API: GET /categories/{key}/citations?language=ko&limit=50&urls=10 (이번 주 · week=' + o.prev_week_start + ' 지난주)');
+    raw.push('[부고장 3] 제목 부검 — 지난주 인용 제목 ' + tt.prev + '개 중 사라짐 ' + tt.died + '개(' + tt.diedPct + '%) · 남음 ' + tt.kept + '개');
+    raw.push('  문법별 사라짐/남음 비율 — ' + (tt.grammar || []).map(function (g) { return g.label + ' ' + g.diedPct + '% vs ' + g.keptPct + '%'; }).join(' · '));
+    raw.push('  평균 길이 — 사라짐 ' + (tt.lenAvg || {}).died + '자 vs 남음 ' + (tt.lenAvg || {}).kept + '자');
+    raw.push('  재현: python3 scripts/fetch_sources_history.py → scripts/obituary.py → public/data/obituary.json');
+    return '<section class="obit" id="obit" aria-label="AI 인용 부고장">'
+      + '<p class="kicker">02 — AI 인용 부고장 <span class="kicker-src">측정 주 ' + esc(o.week_start) + ' vs ' + esc(o.prev_week_start) + ' · 전 지수 상위 100개 출처 + 대표 6개 카테고리 인용 상위 50개 도메인 · GenRank.com</span></p>'
+      + '<h2 class="obit-lead">지난주까지 AI가 읽던 곳, 이번 주 <em>' + cs.exited + '곳</em>이 사라졌다</h2>'
+      + '<p class="obit-deck">' + deck + '</p>'
+      + '<div class="obit-grid">'
+      + '<div class="obit-col"><h3 class="obit-h">전 지수 상위 100위 부고 <span>' + ix.exited + '곳</span></h3><ul class="obars">' + idxRows + '</ul></div>'
+      + '<div class="obit-col"><h3 class="obit-h">카테고리 인용 상위 50 밖으로 <span>' + cs.exited + '곳</span></h3><ul class="oexits">' + exRows + '</ul>'
+      + '<p class="obit-more">지난주 인용 1건이던 도메인 ' + (cs.exited - (cs.high != null ? cs.high : ex.length)) + '곳을 더해 모두 ' + cs.exited + '곳 — 그중 ' + (cs.high != null ? cs.high : ex.length) + '곳은 2건 이상 인용됐습니다.</p></div>'
+      + '</div>'
+      + '<div class="autopsy"><p class="kicker">부검 리포트 — 무엇이 먼저 떠나나</p><ol class="auto-list">'
+      + '<li><span class="auto-num">' + (cs.byModels[0] ? cs.byModels[0].pct + '%' : '—') + '</span><div><h4 class="auto-h">한 AI만 인용하던 사이트가 먼저 떠난다</h4><p class="auto-p">지난주 대표 6개 카테고리에서 인용되던 도메인을 “몇 곳의 AI가 인용했나”로 나눈 퇴출률입니다. 세 AI 이상이 인용한 곳은 이번 주 퇴출이 0곳이었습니다.</p><ul class="abbars">' + bmRows + '</ul></div></li>'
+      + '<li><span class="auto-num">' + (yr.diedPct || '—') + '%</span><div><h4 class="auto-h">사라진 제목에는 ‘최신·연도’가 없었다</h4><p class="auto-p">지난주 인용 제목 ' + tt.prev + '개 중 ' + tt.died + '개(' + tt.diedPct + '%)가 이번 주 사라졌습니다. 사라진 제목의 ‘최신·연도’ 비율은 ' + (yr.diedPct || '—') + '%로 남은 제목(' + (yr.keptPct || '—') + '%)의 ' + (yr.keptPct ? Math.round(yr.diedPct / yr.keptPct * 100) : '—') + '% 수준, 비교·차이 ' + (cm.diedPct || '—') + '% vs ' + (cm.keptPct || '—') + '%, 질문형 ' + (qq.diedPct || '—') + '% vs ' + (qq.keptPct || '—') + '%. 평균 길이는 사라진 제목 ' + ((tt.lenAvg || {}).died || '—') + '자, 남은 제목 ' + ((tt.lenAvg || {}).kept || '—') + '자였습니다.</p></div></li>'
+      + '<li><span class="auto-num">' + (hi.length ? hi[0].pct + '%' : '—') + '</span><div><h4 class="auto-h">포털·미디어가 먼저 빠지고, 디렉터리는 덜 빠진다</h4><p class="auto-p">유형별 퇴출률 — ' + hi.map(function (t) { return esc(t.label) + ' ' + t.pct + '%(' + t.exited + '/' + t.total + ')'; }).join(' · ') + '. 가장 낮은 유형은 ' + esc(lo.label || '—') + ' ' + (lo.pct || '—') + '%(' + (lo.exited || 0) + '/' + (lo.total || 0) + ')입니다.</p></div></li>'
+      + '</ol>'
+      + '<details class="raw"><summary>부고장 수치의 API 원시값 보기 (검증용)</summary><pre>' + esc(raw.join('\n')) + '</pre></details>'
+      + '<p class="obit-foot">이번 주 새로 전 지수 상위 100위에 든 곳 ' + ix.newCount + '곳 — ' + newTop + '</p></div>'
+      + '</section>';
+  }
+
   /* ───────────────────────── 렌더 ───────────────────────── */
   function renderChrome() {
     var snap = state.snap;
@@ -471,7 +775,7 @@
     if (!hasData || !total) { root.innerHTML = emptyHTML(name, week) + pickerHTML(); return; }
 
     /* 첫 화면 순서: 01 내 제목 짓기(주제어 입력 → 제목 3안 → 복사·캘린더·저장·1면 카드) → 저장한 제목 → 카테고리 바꾸기 → 02 이번 주 1면(실측 발견 4건) → 03 인용 제목 수치 → 04 질문별 → 05 1면 카드 → 06 문법 → 07 인용 제목 전체 */
-    root.innerHTML = labHTML() + savedHTML() + pickerHTML() + '<div id="frontbox" class="frontwrap">' + frontHTML() + '</div>' + heroHTML(snap, name, week, total) + questionsHTML() + cardHTML() + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
+    root.innerHTML = battleHTML() + obitHTML() + labHTML() + savedHTML() + pickerHTML() + '<div id="frontbox" class="frontwrap">' + frontHTML() + '</div>' + heroHTML(snap, name, week, total) + questionsHTML() + cardHTML() + gramHTML(total) + titlesHTML(total) + rawHTML(total) + srcLinksHTML(snap, name);
     renderChrome();
     if (window.requestAnimationFrame) window.requestAnimationFrame(redrawCard); else redrawCard();
   }
@@ -484,7 +788,7 @@
     var top = state.titles[0];
     var prevWeek = snap.prev_week_start || (snap.prev_citations && snap.prev_citations.week_start) || "";
     return '<section class="hero" data-cat="' + esc(state.key) + '">'
-      + '<p class="kicker">03 — 이번 주 인용 제목</p>'
+      + '<p class="kicker">05 — 이번 주 인용 제목</p>'
       + '<div class="hero-head"><h2 class="cat-name">' + esc(name) + '</h2>'
       + '<a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com 카테고리 에디션 ↗</a></div>'
       + '<p class="hero-lede">이번 주 6개 AI가 인용한 페이지 가운데 <b>제목이 있는 ' + total + '개</b>를 모았습니다. '
@@ -538,7 +842,7 @@
     raw.push('[출처 4] 회전율 — 이번 주 제목 ' + ch.cur + ' · 새 제목 ' + ch.new + ' (' + ch.newPct + '%) · 지난주 ' + ch.prev + ' · 사라짐 ' + ch.dropped + ' (' + ch.droppedPct + '%) · 유지 ' + ch.kept);
     raw.push('  재현: python3 scripts/findings.py → public/data/findings.json');
     return '<section class="frontpage" id="front" aria-label="이번 주 1면">'
-      + '<p class="kicker">02 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적' + esc(live) + '</span></p>'
+      + '<p class="kicker">04 — 이번 주 1면 · 제목 수명 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적' + esc(live) + '</span></p>'
       + '<h2 class="fp-lead">제목에도 <em>유통기한</em>이 있다 — AI가 인용한 제목의 <em>1주 수명</em>은 <span class="fp-big">' + p.survPct + '%</span></h2>'
       + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' 네 번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.' + ((l.index && l.index.length) ? ' <b class="fp-index">주간 제목 수명 지수</b> ' + l.index.map(function (x) { return x.pct + '%'; }).join(' → ') + ' (' + l.index.map(function (x) { return x.from.slice(5).replace('-', '.') + '→' + x.to.slice(5).replace('-', '.') + ' ' + fmtN(x.prev) + '개'; }).join(' · ') + ')' : '') + '</p>'
       + '<ol class="fp-list">'
@@ -815,7 +1119,7 @@
       return '<button type="button" class="chip' + (i === ci ? ' on' : '') + '" data-act="card-pick" data-i="' + i + '">' + roman[i] + '안 — ' + esc(x.title) + '</button>';
     }).join('');
     return '<section class="cardsec" id="card">'
-      + '<p class="kicker">05 — 내 제목 1면 카드</p>'
+      + '<p class="kicker">07 — 내 제목 1면 카드</p>'
       + '<h2 class="sec-title">고른 제목을 <em class="accent">신문 1면</em>으로 뽑아 <span class="sec-sub">PNG 1080×1350 · 블로그 대표 이미지·인스타그램·스레드용</span></h2>'
       + '<div class="card-grid"><div class="card-preview"><canvas id="cardCanvas" width="1080" height="1350" aria-label="내 제목 1면 카드 미리보기"></canvas></div>'
       + '<div class="card-side"><div class="chips card-pick">' + chips + '</div>'
@@ -1135,7 +1439,7 @@
   function labHTML() {
     var l = life();
     return '<section class="lab" id="lab">'
-      + '<p class="kicker">01 — 내 제목 짓기 <span class="kicker-src">' + esc(state.snap && state.snap.name ? state.snap.name : '') + ' · 측정 주 ' + esc(state.snap && state.snap.week_start ? state.snap.week_start : '') + '</span></p>'
+      + '<p class="kicker">03 — 내 제목 짓기 <span class="kicker-src">' + esc(state.snap && state.snap.name ? state.snap.name : '') + ' · 측정 주 ' + esc(state.snap && state.snap.week_start ? state.snap.week_start : '') + '</span></p>'
       + '<h2 class="sec-title">주제어를 넣으면, 1주 수명이 긴 인용 제목 문법으로 <em class="accent">제목 3안</em></h2>'
       + '<div class="kw-row"><label for="kw">내 글 주제어</label>'
       + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="예: 소개팅 앱">'
@@ -1167,7 +1471,7 @@
         + '</li>';
     }).join('');
     return '<section class="gram" id="gram">'
-      + '<p class="kicker">06 — 이번 주 인용 제목의 문법과 1주 수명</p>'
+      + '<p class="kicker">08 — 이번 주 인용 제목의 문법과 1주 수명</p>'
       + '<h2 class="sec-title">인용 제목 ' + total + '개가 쓰는 문법과 1주 생존율 <span class="sec-sub">제목 하나가 여러 문법에 걸칠 수 있습니다 · 생존율은 같은 URL이 다음 주 인용 목록에도 있던 비율(측정 주 4개 추적) · 분모는 제목 있는 인용 페이지 ' + total + '개</span></h2>'
       + '<ol class="gram-list">' + rows + '</ol>' + hallHTML() + '</section>';
   }
@@ -1183,7 +1487,7 @@
     var rows = h.top.slice(0, 10).map(function (t, i) {
       return '<li><span class="hall-no">' + (i + 1) + '</span><span class="hall-t">' + esc(t.title) + '</span><span class="hall-m">' + esc(t.domain) + ' · 인용 답변 ' + t.responses + ' · ' + esc(t.cat) + '</span></li>';
     }).join('');
-    return '<div class="hall"><p class="kicker">06 — 장수 제목 명예의 전당</p>'
+    return '<div class="hall"><p class="kicker">08 — 장수 제목 명예의 전당</p>'
       + '<h3 class="hall-h">3주 내내 인용된 장수 제목 <b>' + h.n + '개</b> <span class="sec-sub">' + esc(h.from) + ' 인용 제목 ' + h.of + '개 중 ' + h.pct + '% — 12-13·12-20에도 같은 URL이 인용 목록에 남음</span></h3>'
       + '<p class="hall-lede">3주를 버틴 ' + h.n + '개의 문법: ' + chips + ' — 최신·연도는 3주 전 전체의 두 배 가까이(29.7% vs 15.5%) 살아남았습니다.</p>'
       + '<ol class="hall-list">' + rows + '</ol></div>';
@@ -1204,7 +1508,7 @@
         + '<span class="q-meta-line">' + esc(t.domain) + ' · 인용한 AI ' + t.models.length + '곳: ' + esc(t.models.map(mlabel).join(' · ')) + '</span></li>';
     }).join('');
     return '<section class="qs" id="qs">'
-      + '<p class="kicker">04 — 질문별로 보기</p>'
+      + '<p class="kicker">06 — 질문별로 보기</p>'
       + '<h2 class="sec-title">질문 하나를 고르면, 그 질문에서 6개 AI가 인용한 제목만 봅니다</h2>'
       + '<div class="chips qchips">' + chips + '</div>'
       + '<h3 class="q-title">“' + esc(q.text) + '” <a class="cat-link" href="' + GRQ + '/q/' + esc(q.slug) + '" target="_blank" rel="noopener">GenRank.com 질문 페이지 ↗</a></h3>'
@@ -1232,7 +1536,7 @@
         + '</li>';
     }).join('');
     return '<section class="titles" id="titles">'
-      + '<p class="kicker">07 — 인용 제목 전체</p>'
+      + '<p class="kicker">09 — 인용 제목 전체</p>'
       + '<h2 class="sec-title">이번 주 6개 AI가 실제로 인용한 글 제목 ' + total + '개 <span class="sec-sub">제목을 누르면 원문이 열립니다 · 상위 50개 인용 도메인의 페이지 기준</span></h2>'
       + '<div class="chips tfilter">' + chips + '</div>'
       + '<ol class="tlist">' + items + '</ol>'
@@ -1308,6 +1612,19 @@
 
     var act = el.getAttribute("data-act");
     var i = parseInt(el.getAttribute("data-i") || "-1", 10);
+    if (act === "b-q") {
+      var bslug = el.getAttribute("data-slug"); state.bq = bslug; state.ba = null; state.bb = null;
+      var bb0 = battleData();
+      if (bb0 && bb0.battles && !bb0.battles[bslug]) {
+        fetch("/data/battles.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j && j.battles) { bb0.battles = j.battles; bb0.ranked = j.ranked || bb0.ranked; renderBattle(); }
+        }).catch(function () { renderBattle(); });
+      } else renderBattle();
+      return;
+    }
+    if (act === "b-swap") { var cb0 = curBattle(); if (cb0) { var ta = cb0.left.sid; state.ba = cb0.right.sid; state.bb = ta; renderBattle(); } return; }
+    if (act === "b-share") { shareBattle(); return; }
+    if (act === "b-card") { downloadBattle(); return; }
     if (act === "copy") { if (state.ideas[i]) copyText(state.ideas[i].title); }
     else if (act === "ics") { if (state.ideas[i]) icsFor(state.ideas[i].title, state.snap.name || state.key, state.ideas[i]); }
     else if (act === "card") {
@@ -1366,6 +1683,21 @@
     }
   });
 
+  document.addEventListener("change", function (ev) {
+    var el = ev.target;
+    if (!el || !el.getAttribute || !el.getAttribute("data-sel")) return;
+    var cv = curBattle(); if (!cv) return;
+    var side = el.getAttribute("data-sel"), sid = el.value;
+    if (side === "a") {
+      if (sid === cv.right.sid) state.bb = cv.left.sid;
+      state.ba = sid;
+    } else {
+      if (sid === cv.left.sid) state.ba = cv.right.sid;
+      state.bb = sid;
+    }
+    renderBattle();
+  });
+
   function doSearch(q) {
     var box = $("searchResults");
     q = (q || "").trim().toLowerCase();
@@ -1387,6 +1719,12 @@
   function init() {
     state.key = routeKey();
     try { var tp = new URLSearchParams(location.search).get("t"); if (tp) state.myTitle = tp.slice(0, 80); } catch (e) { /* 무시 */ }
+    try {
+      var sp = new URLSearchParams(location.search);
+      if (sp.get("q")) state.bq = sp.get("q");
+      if (sp.get("a")) state.ba = sp.get("a");
+      if (sp.get("b")) state.bb = sp.get("b");
+    } catch (e) { /* 무시 */ }
     if (BOOT && BOOT.findings) state.findings = BOOT.findings;
     renderFront();
     if (BOOT && BOOT.snapshots && BOOT.snapshots[state.key]) {
@@ -1406,6 +1744,7 @@
     refresh();
     refreshSources();
     refreshSuggest();
+    if (state.bq) { setTimeout(function () { var be = $("battle"); if (be && be.scrollIntoView) be.scrollIntoView(); }, 150); }
     if (document.fonts && document.fonts.load) {
       try {
         document.fonts.load('700 80px "AIC Serif KR"').then(redrawCard, function () {});

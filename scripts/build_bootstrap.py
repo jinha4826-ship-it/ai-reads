@@ -44,11 +44,25 @@ def build():
     cats = _load(os.path.join(DATA, "categories.json")) or {}
     findings = _load(os.path.join(DATA, "findings.json"))
     lifespan = _load(os.path.join(DATA, "lifespan.json"))
+    battles = _load(os.path.join(DATA, "battles.json"))
+    obituary = _load(os.path.join(DATA, "obituary.json"))
 
     reps = [c for c in (cats.get("categories") or []) if c.get("key") in REPRESENTATIVE]
     # 검색용 카테고리 목록(622개) — key·이름·질문 수만 담아 부트에 함께 넣는다
     allcats = [{"key": c.get("key"), "name": c.get("name"), "name_en": c.get("name_en"), "questions": c.get("questions") or 0}
                for c in (cats.get("categories") or [])]
+
+    # 부트는 첫 페인트용이라 무겁다: 격전은 featured 6개 + 전체 순위 요약만, 부고장은 카테고리 퇴출 상위 16곳만 담는다.
+    # (전체 battles.json · obituary.json 은 public/data 에 있고, 다른 질문을 고르면 app.js 가 그때 받아 병합한다)
+    bslim = None
+    if battles:
+        bslim = {k: battles.get(k) for k in ("source", "generated_at", "week_start", "endpoint", "method", "questions", "featured", "ranked")}
+        bslim["battles"] = {b["slug"]: b for b in (battles.get("featured") or [])}
+    oslim = None
+    if obituary:
+        oslim = dict(obituary)
+        oslim["cats"] = dict(obituary.get("cats") or {})
+        oslim["cats"]["exits"] = (obituary.get("cats") or {}).get("exits", [])[:16]
 
     boot = {
         "cats": allcats,
@@ -63,6 +77,8 @@ def build():
         "snapshots": {BOOT_KEY: snap},
         "findings": findings,
         "lifespan": lifespan,
+        "battles": bslim,
+        "obituary": oslim,
     }
 
     js = json.dumps(boot, ensure_ascii=False, separators=(",", ":"))

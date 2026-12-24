@@ -102,3 +102,42 @@
   .card-grid { grid-template-columns: 1fr; }
   .card-preview { width: 100%; max-width: 420px; }
 }
+
+/* ───────── 01 AI가 싸우는 질문 · 02 AI 인용 부고장 반응형 ───────── */
+@media (max-width: 899px) {
+  .battle-grid { grid-template-columns: 1fr; }
+  .battle-side { margin-top: 16px; }
+  .obit-grid { grid-template-columns: 1fr; }
+  .obit-col + .obit-col { margin-top: 16px; }
+  .auto-list { grid-template-columns: 1fr; }
+  .auto-list > li { border-top: 1px solid var(--rule-2); padding: 9px 0; }
+  .auto-list > li:first-child { border-top: 2px solid var(--ink); }
+}
+@media (max-width: 480px) {
+  .battle, .obit { padding-top: 9px; }
+  .battle-lead, .obit-lead { font-size: 28px; margin-bottom: 6px; }
+  .bq-text { font-size: 22px; margin: 3px 0 5px; }
+  .bq-deck, .obit-deck { font-size: 13.5px; line-height: 1.55; margin-bottom: 9px; }
+  .bstats { grid-template-columns: repeat(2, 1fr); }
+  .bstats div { padding: 6px 8px 5px; }
+  .bstats div:nth-child(3) { border-left: 0; padding-left: 0; }
+  .bstats div:nth-child(n+3) { border-top: 1px solid var(--rule-2); }
+  .bstats dd { font-size: 26px; }
+  .duel { padding: 8px 9px 9px; }
+  .duel-tag span { display: none; }
+  .duel-board { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); }
+  .duel-sel { font-size: 14.5px; }
+  .duel-sub { font-size: 9.5px; margin-bottom: 5px; }
+  .duel-list li { font-size: 12px; gap: 4px; padding: 3px 0; }
+  .dl-no { flex-basis: 10px; font-size: 9.5px; }
+  .duel-list li.dl-top .dl-name { font-size: 14.5px; }
+  .duel-vs { padding-top: 44px; }
+  .duel-vs span { font-size: 14px; }
+  .duel-sum { font-size: 12px; }
+  .duel-acts .btn-solid, .duel-acts .btn-line { padding: 7px 10px; font-size: 12.5px; }
+  .bsix li { grid-template-columns: 88px 1fr; font-size: 12px; }
+  .obit-h { font-size: 17px; }
+  .obar-dom { font-size: 14.5px; }
+  .auto-num { font-size: 27px; }
+  .auto-h { font-size: 15.5px; }
+}

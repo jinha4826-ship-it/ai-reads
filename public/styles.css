@@ -361,3 +361,115 @@ section { margin: 0 0 30px; }
 
 .sug-badge { border-color: var(--green); color: var(--green); background: rgba(31,77,63,.07); font-weight: 600; }
 .fp-index { font-family: var(--mono); font-size: 11px; letter-spacing: .04em; background: var(--ink); color: var(--paper); padding: 1px 6px; margin: 0 4px; }
+
+/* ───────── 01 AI가 싸우는 질문 (battles.json) ───────── */
+.battle { border-top: 3px solid var(--ink); padding-top: 12px; }
+.battle-lead { font-family: var(--serif); font-weight: 700; font-size: 40px; line-height: 1.1; letter-spacing: -.03em; margin: 2px 0 12px; }
+.battle-lead em { color: var(--red); }
+.battle-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); column-gap: 30px; align-items: start; }
+.battle-main { min-width: 0; }
+.bq-cat { margin: 0; font-family: var(--mono); font-size: 11px; letter-spacing: .04em; color: var(--muted); }
+.bq-text { font-family: var(--serif); font-weight: 700; font-size: 30px; line-height: 1.22; letter-spacing: -.025em; margin: 4px 0 8px; overflow-wrap: anywhere; }
+.bq-deck { margin: 0 0 12px; font-size: 15px; line-height: 1.58; color: #2c2820; max-width: 46em; }
+.bq-deck b { font-weight: 700; color: var(--ink); }
+.bstats { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 0 12px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.bstats div { padding: 8px 10px 7px; border-left: 1px solid var(--rule-2); }
+.bstats div:first-child { border-left: 0; padding-left: 0; }
+.bstats dt { font-family: var(--mono); font-size: 10.5px; letter-spacing: .04em; color: var(--muted); }
+.bstats dd { margin: 1px 0 0; font-family: var(--serif); font-weight: 700; font-size: 32px; line-height: 1.05; letter-spacing: -.03em; }
+.bstats dd span { font-size: 12.5px; font-family: var(--sans); font-weight: 600; margin-left: 2px; color: var(--muted); }
+.duel { border: 1px solid var(--ink); background: var(--paper-2); padding: 10px 14px 12px; }
+.duel-tag { margin: 0 0 8px; font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--red); }
+.duel-tag span { color: var(--muted); letter-spacing: 0; margin-left: 8px; }
+.duel-board { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: stretch; }
+.duel-side { min-width: 0; }
+.duel-ai { display: flex; align-items: baseline; min-width: 0; }
+.duel-sel { font-family: var(--serif); font-weight: 700; font-size: 19px; letter-spacing: -.02em; color: var(--ink); background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); padding: 1px 0 2px; max-width: 100%; border-radius: 0; }
+.duel-sel:focus { outline: 2px solid var(--red); outline-offset: 2px; }
+.duel-sub { margin: 3px 0 8px; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.duel-list { list-style: none; margin: 0; padding: 0; }
+.duel-list li { display: flex; gap: 7px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--rule); font-size: 13.5px; line-height: 1.38; }
+.duel-list li:first-child { border-top: 0; }
+.dl-no { flex: 0 0 13px; font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.dl-name { overflow-wrap: anywhere; }
+.duel-list li.dl-top { padding: 6px 0 7px; }
+.duel-list li.dl-top .dl-no { color: var(--red); font-weight: 600; }
+.duel-list li.dl-top .dl-name { font-family: var(--serif); font-weight: 700; font-size: 18px; line-height: 1.28; border-bottom: 2px solid var(--red); padding-bottom: 1px; }
+.duel-vs { display: flex; align-items: flex-start; justify-content: center; padding-top: 56px; position: relative; }
+.duel-vs::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--rule-2); }
+.duel-vs span { position: relative; background: var(--paper-2); padding: 2px 0; font-family: var(--serif); font-weight: 700; font-size: 19px; color: var(--red); letter-spacing: .02em; }
+.duel-sum { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--rule-2); font-size: 13px; line-height: 1.55; color: #3a342a; }
+.duel-sum b { font-family: var(--serif); color: var(--ink); }
+.duel-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 0; }
+.b-six, .b-all { margin: 10px 0 0; font-size: 13px; }
+.b-six summary, .b-all summary { cursor: pointer; font-weight: 600; }
+.bsix { list-style: none; margin: 8px 0 0; padding: 0; }
+.bsix li { display: grid; grid-template-columns: 118px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--rule); font-size: 13px; line-height: 1.5; }
+.bsix li b { font-family: var(--serif); font-size: 13.5px; }
+.bsix li i { font-style: normal; color: var(--rule-2); }
+.bsix-empty { color: var(--muted); }
+.battle-side { border-top: 2px solid var(--ink); padding-top: 8px; min-width: 0; }
+.bs-h { margin: 0 0 4px; font-family: var(--serif); font-weight: 700; font-size: 19px; letter-spacing: -.02em; }
+.bs-h span { font-family: var(--sans); font-weight: 400; font-size: 11.5px; color: var(--muted); margin-left: 6px; }
+.blist { list-style: none; margin: 0; padding: 0; }
+.blist li { border-top: 1px solid var(--rule); }
+.blist li:first-child { border-top: 1px solid var(--ink); }
+.bq-btn { display: grid; grid-template-columns: 20px 1fr; column-gap: 8px; width: 100%; text-align: left; background: none; border: 0; padding: 8px 0 7px; }
+.bq-btn:hover .bq-q { color: var(--red); }
+.bq-rank { font-family: var(--serif); font-weight: 700; font-size: 18px; color: var(--red); grid-row: span 2; line-height: 1.15; }
+.bq-q { font-family: var(--serif); font-weight: 700; font-size: 15px; line-height: 1.34; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.bq-meta { grid-column: 2; font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+.bq-btn.on .bq-q { text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
+.bq-btn.small .bq-q { font-size: 13.5px; font-weight: 600; }
+.bq-btn.small .bq-rank { font-size: 13px; }
+
+/* ───────── 02 AI 인용 부고장 (obituary.json) ───────── */
+.obit { border-top: 3px solid var(--ink); padding-top: 12px; }
+.obit-lead { font-family: var(--serif); font-weight: 700; font-size: 40px; line-height: 1.13; letter-spacing: -.03em; margin: 2px 0 8px; }
+.obit-lead em { color: var(--red); }
+.obit-deck { margin: 0 0 14px; font-size: 15px; line-height: 1.6; color: #2c2820; max-width: 62em; }
+.obit-deck b { font-family: var(--serif); font-weight: 700; }
+.obit-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 32px; margin-bottom: 6px; }
+.obit-col { min-width: 0; }
+.obit-h { margin: 0 0 4px; font-family: var(--serif); font-weight: 700; font-size: 20px; letter-spacing: -.02em; border-bottom: 2px solid var(--ink); padding-bottom: 5px; }
+.obit-h span { font-family: var(--mono); font-size: 12px; color: var(--red); margin-left: 6px; letter-spacing: .02em; }
+.obars { list-style: none; margin: 0; padding: 0; }
+.obar { padding: 9px 0 8px; border-bottom: 1px solid var(--rule); }
+.obar-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 8px; }
+.obar-dom { font-family: var(--serif); font-weight: 700; font-size: 16px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.dagger { color: var(--red); font-size: 17px; margin-right: 1px; }
+.obar-type { font-family: var(--mono); font-size: 10px; letter-spacing: .04em; color: var(--muted); border: 1px solid var(--rule-2); padding: 1px 5px; }
+.obar-resp { margin-left: auto; font-family: var(--mono); font-size: 11px; color: var(--ink); font-weight: 600; white-space: nowrap; }
+.obar-mid { display: flex; align-items: flex-end; gap: 10px; margin-top: 7px; }
+.obars-mini { display: inline-flex; align-items: flex-end; gap: 5px; }
+.ob-cell { display: inline-flex; flex-direction: column; align-items: center; width: 26px; }
+.ob-track { display: flex; align-items: flex-end; width: 12px; height: 24px; }
+.ob-track i { display: block; width: 100%; background: var(--ink); }
+.ob-cell.off .ob-track { border-bottom: 1.5px dashed var(--rule-2); }
+.ob-cell em { font-family: var(--mono); font-size: 8px; font-style: normal; color: var(--muted); letter-spacing: 0; margin-top: 2px; line-height: 1; }
+.obar-note { margin: 6px 0 0; font-size: 12.5px; line-height: 1.5; color: #3a342a; }
+.oexits { list-style: none; margin: 0; padding: 0; }
+.oexits li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.oe-dom { font-family: var(--serif); font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.oe-cat { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.oe-meta { flex: 1 0 100%; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.obit-more { margin: 8px 0 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.autopsy { border-top: 2px solid var(--ink); padding-top: 10px; margin-top: 10px; }
+.auto-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 26px; }
+.auto-list > li { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: start; border-top: 1px solid var(--ink); padding-top: 8px; }
+.auto-num { font-family: var(--serif); font-weight: 700; font-size: 32px; line-height: 1; letter-spacing: -.04em; color: var(--red); white-space: nowrap; }
+.auto-h { margin: 0 0 5px; font-family: var(--serif); font-weight: 700; font-size: 16.5px; line-height: 1.3; letter-spacing: -.01em; }
+.auto-p { margin: 0 0 6px; font-size: 13px; line-height: 1.6; color: #3a342a; }
+.abbars { list-style: none; margin: 4px 0 0; padding: 0; }
+.abbars li { display: grid; grid-template-columns: 92px 1fr auto; gap: 8px; align-items: center; padding: 3px 0; font-size: 11.5px; }
+.ab-lab { font-family: var(--mono); font-size: 10.5px; color: var(--ink); white-space: nowrap; }
+.ab-bar { display: block; height: 9px; background: var(--rule); }
+.ab-bar i { display: block; height: 100%; background: var(--ink); }
+.ab-val { font-family: var(--mono); font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.ab-val b { color: var(--ink); font-weight: 600; }
+.obit-foot { margin: 12px 0 0; padding-top: 8px; border-top: 1px solid var(--rule-2); font-size: 12px; color: var(--muted); line-height: 1.5; }
+
+/* /q/{slug}/ 정적 페이지의 ‘AI가 싸우는 질문’ 블록 */
+.q-battle { border-top: 2px solid var(--ink); padding-top: 10px; margin-bottom: 20px; }
+.q-battle .q-title { font-size: 22px; }
+.q-battle .t-link { font-family: var(--serif); font-weight: 700; }

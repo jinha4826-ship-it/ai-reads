@@ -204,10 +204,10 @@ def make_design_page(week):
 <p class="hero-lede">섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px <code>#d8cfbc</code> · 카드 모서리 반경 0 · 그림자 없음 · 제목 3안 40px 들여쓰기 + ‘가·나·다’ 26px 원형 번호 + 주홍 밑줄 44×3px · 쪽 여백 18px(480px↓ 14px, 900px↑ 28px) · 본문 폭 1120px.</p>
 <ul class="tlist"><li class="titem"><span class="t-link">매주 월요일 새 측정 주 — 저장한 제목의 문법 변화</span><span class="t-meta">mono 10.5px · 먹회색 · 측정 주 2026-12-20 (일)</span><span class="t-tags">주홍 11px 문법 태그 — 추천·TOP · 숫자</span></li></ul></section>
 <section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 5구간 — 실제 규칙 (public/responsive.css)</h2>
-<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 쪽 여백 14px, 이름판 34px, 제목 3안 19.5px·문법 칩 11px — 첫 화면(375×812)에 <b>01 내 제목 짓기</b>(주제어 입력칸 → 사람 검색어(네이버 자동완성) → 제목 3안 가·나·다 → 제목 복사·발행·수명 점검·저장·1면 카드 버튼)가 모두 들어오고, 그 아래로 02 이번 주 1면 → 03 이번 주 인용 제목 수치 → 04 질문별 보기 → 05 1면 카드 → 06 문법 → 07 인용 제목 전체가 이어집니다 · 481~899px 1단 · ≥900px 이름판 58px, <b>제목 3안 3열 나란히</b>(column-gap 26px), 문법 2열, 인용 제목 2열, 1면 발견 3열 · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
+<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 쪽 여백 14px, 이름판 34px · 첫 화면(375×812)은 <b>01 AI가 싸우는 질문</b> — ‘같은 질문, 갈리는 1등’ 헤드라인 28px, 질문 제목 22px, 통계 2×2(함께 추천 0개·1위 6갈래·추천 브랜드 20개·불일치 97.4/100), ChatGPT VS 네이버 AI 브리핑 대결판(2열 + 가운데 VS)이 펼쳐지고, 아래로 <b>02 AI 인용 부고장</b>(전 지수 상위 100위 부고 8곳 6주 막대 · 카테고리 퇴출 142곳 · 부검 리포트 3건) → 03 내 제목 짓기(주제어 → 제목 3안 → 수명 검사) → 04 이번 주 1면(제목 수명) → 05 인용 제목 → 06 질문별 → 07 1면 카드 → 08 문법 → 09 전체 목록이 이어집니다 · 481~899px 1단(대결·부고장 2열은 1열로) · ≥900px 이름판 58px, 대결 + 6대 격전 2열(1fr 300px), 부검 3열, 제목 3안 3열(column-gap 26px), 문법·인용 제목 2열 · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
 <p class="hero-lede">아래는 배포되는 <a href="/responsive.css">/responsive.css</a> 원문 그대로입니다(스타일은 /styles.css, 반응형만 이 파일 — 모든 페이지가 <code>&lt;link rel="stylesheet" href="/responsive.css"&gt;</code>로 부릅니다).</p>
 <pre style="white-space:pre-wrap;word-break:break-word;background:#fffdf7;border:1px solid #d8cfbc;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55">%(css)s</pre>
-<p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
+<p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견. <b>대결 카드</b>도 같은 캔버스로 1080×1350 — 질문 · 두 AI의 1~5순위(1위 주홍 밑줄) · 함께 올린 브랜드 수 · 겹침률 · 합집합 브랜드.</p>
 <p class="hero-lede"><b>제목 수명 표시</b>: 제목 3안마다 ‘1주 생존 XX%%’ 칩(1px 주홍 테두리 · 배경 rgba(200,65,43,.07) · 고정폭 숫자)과 등급 태그(장수형=초록 #1f4d3f · 보통=잉크 · 단명형=주홍) · 06 문법 행에 ‘1주 생존 38.6%% — 285개 중 110개 생존 · 최신 주 50.6%%’ · 수명 검사 결과에 ‘1주 수명 예상’과 안내 · 사람 검색어 줄은 가로 스크롤 칩(1px #b9ad94 테두리)과 ‘10개 중 N개가 AI 인용 문법과 겹침’ 고정폭 수치.</p>
 <p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375×812 첫 화면(주제어 입력칸 + 제목 3안)</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면(제목 3안 3열)</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
 <section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
@@ -304,6 +304,8 @@ def make_directory_pages(cats, snaps, qindex, week):
 def main():
     cats = (load_json(os.path.join(DATA, "categories.json"), {}) or {}).get("categories", [])
     meta = load_json(os.path.join(DATA, "meta.json"), {}) or {}
+    battles = load_json(os.path.join(DATA, "battles.json"), {}) or {}
+    obituary = load_json(os.path.join(DATA, "obituary.json"), {}) or {}
     week = (meta.get("latest") or {}).get("week_start") or ""
     snaps = {}
     for key in REPS:
@@ -311,10 +313,18 @@ def main():
     os.makedirs(os.path.join(PUBLIC, "og"), exist_ok=True)
 
     # 1) og:image 기본 + 대표 카테고리 + 질문
-    make_og(os.path.join(PUBLIC, "og.png"), "GENRANK.COM 주간 인용 제목지",
-            "AI가 인용한 제목",
-            "이번 주 6개 AI가 실제로 인용한 글 제목에서 제목 문법을 뽑아, 내 글 제목을 짓습니다.",
-            "데이터 출처: GenRank.com · 측정 주 %s" % week)
+    feat = (battles.get("featured") or [{}])[0]
+    if feat:
+        make_og(os.path.join(PUBLIC, "og.png"), "GENRANK.COM 주간 인용 제목지 · AI가 싸우는 질문",
+                "같은 질문, 갈리는 1등",
+                "“%s” — 함께 추천 %d개 · 1위 %d갈래" % (
+                    feat.get("text", ""), feat.get("common", 0), feat.get("topSplit", 0)),
+                "데이터 출처: GenRank.com · 측정 주 %s" % week)
+    else:
+        make_og(os.path.join(PUBLIC, "og.png"), "GENRANK.COM 주간 인용 제목지",
+                "AI가 인용한 제목",
+                "이번 주 6개 AI가 실제로 인용한 글 제목에서 제목 문법을 뽑아, 내 글 제목을 짓습니다.",
+                "데이터 출처: GenRank.com · 측정 주 %s" % week)
 
     def titled_urls(snap):
         out = []
@@ -352,10 +362,17 @@ def main():
                     models[k] = {"title": decode_ent(c.get("title")) or c.get("domain") or k, "url": c.get("url") or "", "domain": c.get("domain") or "", "models": set()}
                 models[k]["models"].add(r.get("model_id"))
         n = len(models)
-        make_og(os.path.join(PUBLIC, "og", "q-%s.png" % slug), "질문별 인용 제목 · %s 측정" % (q.get("data") or {}).get("week_start", week),
-                "“" + q.get("text", slug) + "”",
-                "이 질문에서 6개 AI가 인용한 제목 %d개" % n,
-                "데이터 출처: GenRank.com · %s" % snaps[key].get("name", key))
+        bq = (battles.get("battles") or {}).get(slug)
+        if bq:
+            make_og(os.path.join(PUBLIC, "og", "q-%s.png" % slug), "AI가 싸우는 질문 · %s 측정" % (q.get("data") or {}).get("week_start", week),
+                    "“" + q.get("text", slug) + "”",
+                    "6개 AI 중 함께 추천 %d개 · 1위 %d갈래 · 추천 브랜드 %d개" % (bq.get("common", 0), bq.get("topSplit", 0), bq.get("union", 0)),
+                    "데이터 출처: GenRank.com · %s" % snaps[key].get("name", key))
+        else:
+            make_og(os.path.join(PUBLIC, "og", "q-%s.png" % slug), "질문별 인용 제목 · %s 측정" % (q.get("data") or {}).get("week_start", week),
+                    "“" + q.get("text", slug) + "”",
+                    "이 질문에서 6개 AI가 인용한 제목 %d개" % n,
+                    "데이터 출처: GenRank.com · %s" % snaps[key].get("name", key))
 
     # 2) 대표 카테고리 /c/{key}/ — 앱 화면 스냅샷 + head 패치
     rep_html = render_rep_pages()
@@ -477,6 +494,25 @@ def main():
             esc(week), esc(name), esc(q.get("text", slug)), esc(name), len(order), GRQ, esc(slug), items,
             ('<p class="q-note">출처를 인용한 답변이 없는 AI — %s (인용 0개)</p>' % esc(" · ".join(none))) if none else "",
             esc(key), esc(name), esc(name), len(ts), esc(" · ".join(ptxt)), GRQ, esc(week))
+        bq = (battles.get("battles") or {}).get(slug)
+        if bq:
+            live = [m for m in bq.get("models", []) if m.get("entities")]
+            rows = "".join(
+                '<li class="titem"><span class="t-link">%s</span><span class="t-meta">%s</span></li>' % (
+                    esc(m.get("label")), esc(" · ".join("%d. %s" % (i + 1, e) for i, e in enumerate(m.get("entities") or []))))
+                for m in live)
+            empty = [m.get("label") for m in bq.get("models", []) if not m.get("entities")]
+            block = ('<div class="q-battle"><p class="kicker">AI가 싸우는 질문 · 측정 주 %s · 응답 %d/6곳</p>'
+                     '<h3 class="q-title">같은 질문, 갈리는 1등 — 6개 AI 중 함께 추천한 브랜드 <b>%d개</b> · 1위가 <b>%d갈래</b></h3>'
+                     '<p class="q-sum">함께 추천 %d개 · 1위 갈래 %d갈래 · 추천 브랜드 %d개 · 불일치 지수 %s/100</p>'
+                     '<ul class="tlist">%s</ul>%s'
+                     '<p class="q-sum"><a class="btn-line" style="text-decoration:none" href="/?q=%s">AI 맞대결 화면에서 AI를 바꿔 견주기 →</a> '
+                     '<a href="%s/q/%s" target="_blank" rel="noopener">GenRank.com 질문 페이지 ↗</a></p></div>') % (
+                esc(bq.get("week_start") or week), bq.get("n", 0), bq.get("common", 0), bq.get("topSplit", 0),
+                bq.get("common", 0), bq.get("topSplit", 0), bq.get("union", 0), bq.get("duel", 0), rows,
+                ('<p class="q-note">추천 목록 없음 — %s</p>' % esc(" · ".join(x for x in empty if x))) if empty else "",
+                esc(slug), GRQ, esc(slug))
+            page = page.replace('<ol class="tlist">', block + '<ol class="tlist">', 1)
         d = os.path.join(PUBLIC, "q", slug)
         os.makedirs(d, exist_ok=True)
         with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:

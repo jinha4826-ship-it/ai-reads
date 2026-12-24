@@ -221,12 +221,27 @@ def main():
     except Exception as e:
         print("sources 실패:", e, file=sys.stderr)
 
+    # 4-3-1) ‘AI가 싸우는 질문’ — 질문별 6개 AI 추천 엔티티 대결 (battles.json)
+    try:
+        import battles
+        battles.main()
+    except Exception as e:
+        print("battles 실패:", e, file=sys.stderr)
+
     # 4-4) ‘이번 주 1면’ 발견 계산 (대표 6개 카테고리 스냅샷 + sources.json)
     try:
         import findings
         findings.main()
     except Exception as e:
         print("findings 실패:", e, file=sys.stderr)
+
+    # 4-4-1) ‘AI 인용 부고장’ — /sources 과거 주 스냅샷 → 퇴출 도메인·부검 (obituary.json)
+    for name in ("fetch_sources_history", "obituary"):
+        try:
+            mod = __import__(name)
+            mod.main()
+        except Exception as e:
+            print(name, "실패:", e, file=sys.stderr)
 
     # 4-5) 제목 수명: 과거 2주 citations(없는 주만) → lifespan.json → 주간 수명 캘린더 /feed.ics
     for name in ("fetch_history", "lifespan", "build_feed"):
