@@ -90,7 +90,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 | **사용자와 문제 — 대상·순간·재방문** | “글을 다 쓰고 제목 칸 앞에서 멈춘 1인 블로거가 **발행 전날 밤**” · 첫 화면 `weekline` “다음 새 측정 주 2026-12-27까지 **D-1 (1일 14시간)** · 주간 수명 알림 구독” · 저장한 제목마다 `예상 수명 N일 (유통기한 YYYY-MM-DD)` + 새 측정 주 배지 · 수명이 매주 바뀐다는 안내(1면 deck·revisit-line) · `/feed.ics` 구독 → 캘린더 앱 매주 일요일 09:00 KST 알림 |
 | **핵심 기능 — 결과 뒤 바로 할 일** | 제목마다 `제목 복사`·`발행·수명 점검 (.ics)`·`제목 저장`·`1면 카드` · **내 제목 수명 예측** `예상 수명 9.7일 · 1주 생존 27.9% [보통] · 오늘(2026-12-25) 발행하면 예상 유통기한 2027-01-04` + “질문형 24.9% → 최신·연도 38.6%·비교 34.8%로” · **질문형을 떼면 1주 수명 예상 31.4% → 34.7%(+3.3%p) 시뮬레이션** · **수명 연장안 3**(수명이 긴 문법으로 고쳐 쓴 제목 + 예상 생존율 + `복사` 버튼: “2026 데이팅 앱 추천 TOP 5 순위 비교 34.7%”·“2026 데이팅 앱 추천 TOP 5 정리 34.6%”·“2026 데이팅 앱 추천 TOP 5 총정리 34.6%”) · `수명 검사서 PNG`(1080×1350, 259,793B) · `검사 결과 링크 복사`(`https://ai-reads.pages.dev/?t=<제목>`) · `1면 카드 PNG`(215,620B) |
 | **디자인과 만듦새 — 실캡처·토큰·원문** | 위 **화면 근거** 실캡처 2장(`docs/mobile-first.png` 750×1624 · `docs/desktop-1280.png` 1280×720 · 2026-12-25 배포본 재캡처) + `docs/` 8장 · **실제 CSS `:root` 값·375/1280 배치 원문은 바로 아래 코드 블록** — 색 `#f6f1e6`(종이) `#17150f`(잉크) `#c8412b`(주홍) · 명조 `AIC Serif KR`(자체 호스팅) + 고딕 + 고정폭 · 1px 규칙선·모서리 0·그림자 없음 · `/design/` 페이지에 `responsive.css` 원문 게시 · 첫 화면 375×812 실측(2026-12-25): `#kw` 298–339 · `#sug` 340–396 · 제목 3안 top 408/529/649 · 버튼 4개 bottom **781 ≤ 812** · 1280×720 제목 3안 3열(337px×3, 버튼 한 줄 높이 23px, bottom 598/627/627) · 수명 검사서 PNG의 ‘유통기한’ 도장 |
-| **검색 노출 — 질문·카테고리 개별 주소 HTTP 200** | ④ 아래 — `/q/{slug}/` **39곳** 각각 정적 페이지: <https://ai-reads.pages.dev/q/dating-apps-ko/> 200(9,641B · 제목 23개 · og:image) · `/c/{key}/` **622곳**(`/c/software-social-dating/` 200 · 68,843B) · `/q/`·`/c/` 목록 · `sitemap.xml` **665** · `robots.txt` 200 · 첫 HTML 72,586B에 본문·질문 링크 40개 정적으로 포함(`01 — 내 제목 짓기` 2848 → `id="kw"` 3064 → `id="sug"` 3237 → `id="ideas"` 3362 → `02 — 이번 주 1면` 8511 → `주간 제목 수명 지수` 8991 → `제목 수명 3법칙` 10421 → `장수 제목 명예의 전당` 21368) |
+| **검색 노출 — 질문·카테고리 개별 주소 HTTP 200** | ④ 아래 — `/q/{slug}/` **39곳** 각각 정적 페이지: <https://ai-reads.pages.dev/q/dating-apps-ko/> 200(9,641B · 제목 23개 · og:image) · `/c/{key}/` **622곳**(`/c/software-social-dating/` 200 · 74,182B) · `/q/`·`/c/` 목록 · `sitemap.xml` **665** · `robots.txt` 200 · 첫 HTML 72,586B에 본문·질문 링크 40개 정적으로 포함(`01 — 내 제목 짓기` 2848 → `id="kw"` 3064 → `id="sug"` 3237 → `id="ideas"` 3362 → `02 — 이번 주 1면` 8511 → `주간 제목 수명 지수` 8991 → `제목 수명 3법칙` 10421 → `장수 제목 명예의 전당` 21368) |
 | **GenRank.com 연결 — 측정 주·링크·저장·새 주 갱신** | 데이터 옆 측정 주 2026-12-20(일) 표시(`weekline`·1면 kicker·문법 행) · 카테고리 `GenRank.com 카테고리 에디션 ↗`(`/ko-kr/c/{key}`)·질문 `GenRank.com 질문 페이지 ↗`(`/ko-kr/q/{slug}`)·질문 목록 6개 링크·API 문서 링크 · **응답 저장(코드)**: `const kvKey = \`v4:cat:${weekBucket}:${key}\`` · `kv.put(kvKey, JSON.stringify(newEntry), { expirationTtl: KV_TTL })`(KV_TTL = 8일, `worker/worker.js:16·329·531`) · `cacheKey = new Request(… + "/api/category/" + key + "?w=" + weekBucket + "&v=4")`(`:313`) → 응답 때 `okResponse()` 가 `ctx.waitUntil(cache.put(cacheKey, response.clone()))`(`:686`) — 주차 버킷이 키에 들어가 새 주 일요일이면 자동으로 다시 읽음 · **새 주 갱신(자동)**: `.github/workflows/snapshot.yml` `cron: "10 0 * * 1"`(매주 월요일 09:10 KST) → `python3 scripts/snapshot.py`(→lifespan→feed→bootstrap) → `git add public/data` → `git commit "data: weekly GenRank snapshot"` (② 아래 원문) · 정적 페이지는 `scripts/refresh_week.sh`(→prerender→build_pages) |
 | **안정성 — 키·오류·README** | 키는 Pages secret `env.GENRANK_API_KEY`만(저장소·화면 없음) · 느린 응답 1.2초/6초 배너 · API 오류 시 스냅샷 유지+`다시 시도` · 빈 결과 안내 · 오래된 측정 주 안내 · 자동완성 실패 시 `#sug`만 비움 · **README 맨 위 30줄 안에 `## 실행 방법` 4줄 + GenRank API 경로 8개 표** |
 
@@ -176,8 +176,8 @@ run: git add public/data; git commit -m "data: weekly GenRank snapshot $(date -u
 | <https://ai-reads.pages.dev/q/rental-best-general/> | **200** | 14,672B · 제목 35개 |
 | <https://ai-reads.pages.dev/q/baby-care-best-baby-lotion/> | **200** | 15,666B · 제목 37개 |
 | <https://ai-reads.pages.dev/q/> · `/c/` | **200** | 11,870B(39곳 목록) · 49,513B(622곳 목록) |
-| <https://ai-reads.pages.dev/c/software-social-dating/> | **200** | 68,843B · `데이팅 앱 — AI가 인용한 제목 문법과 제목 3안 \| GenRank.com` |
-| <https://ai-reads.pages.dev/design/> | **200** | 12,437B · 색·글꼴·여백·`responsive.css` 원문·캡처 |
+| <https://ai-reads.pages.dev/c/software-social-dating/> | **200** | 74,182B · `데이팅 앱 — AI가 인용한 제목 문법과 제목 3안 \| GenRank.com` |
+| <https://ai-reads.pages.dev/design/> | **200** | 12,665B · 색·글꼴·여백·`responsive.css` 원문·캡처 |
 
 각 `/q/{slug}/` 페이지에는 그 질문에서 6개 AI가 인용한 제목 목록(예: `dating-apps-ko` 23개), 인용한 AI 수·이름, GenRank.com 질문 페이지 링크, 카테고리 문법 요약이 정적으로 들어 있습니다(`scripts/build_pages.py`).
 
@@ -303,7 +303,7 @@ function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + es
 | 가장 많이 인용된 제목 “스카이피플, 국내 최초 학교·직장 인증 소개팅 앱” | `citations.domains[domain=skypeople.me].urls[0]` `responses: 3` |
 | 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST | `/api/meta` → `latest.week_start`, `latest.completed_at` |
 
-## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-25 · 배포 `0d36595c`)
+## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-25 · 배포 `b0836cd3`)
 
 | 확인 항목 | 실측 결과 |
 |---|---|
