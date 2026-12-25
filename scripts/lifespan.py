@@ -58,6 +58,16 @@ def pct(a, b):
     return round(a / b * 100, 1) if b else 0.0
 
 
+def life_days(p):
+    """1주 생존율 p(%)를 ‘예상 수명(일)’로 환산 — 매주 생존율이 같다고 볼 때 기하분포 기댓값 1/(1-p)주 × 7일.
+    예: 27.4% → 7/(1-0.274) = 9.6일. (측정이 1주 단위이므로 하루 단위 값은 근사치)"""
+    return round(7 / (1 - p / 100), 1) if p and p < 100 else None
+
+
+def grammar_hits(title):
+    return sum(1 for _gid, _lab, rx in GRAMMAR_RX if rx.search(title))
+
+
 def load(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -182,6 +192,7 @@ def main():
             two = surv_of(pt)
         grammar_rows.append({"id": gid, "label": lab, "rx": rx.pattern,
                              "n": pooled["n"], "kept": pooled["kept"], "survPct": pooled["survPct"],
+                             "lifeDays": life_days(pooled["survPct"]),
                              "latestN": lat["n"], "latestKept": lat["kept"], "latestSurvPct": lat["survPct"],
                              "twoWeekN": two["n"] if two else None, "twoWeekKept": two["kept"] if two else None,
                              "twoWeekSurvPct": two["survPct"] if two else None})
@@ -191,12 +202,21 @@ def main():
     length_rows = []
     for lo, hi, lab in len_bands:
         s = surv_of([x for x in pool if lo <= len(x["title"]) < hi])
-        length_rows.append({"label": lab, "lo": lo, "hi": hi, **s})
+        length_rows.append({"label": lab, "lo": lo, "hi": hi, **s, "lifeDays": life_days(s["survPct"])})
 
     resp_rows = []
     for lab, cond in [("1개 답변", lambda r: r <= 1), ("2개 답변", lambda r: r == 2), ("3개 이상 답변", lambda r: r >= 3)]:
         s = surv_of([x for x in pool if cond(x["responses"])])
-        resp_rows.append({"label": lab, **s})
+        resp_rows.append({"label": lab, **s, "lifeDays": life_days(s["survPct"])})
+
+    # ── 인용 문법을 몇 개 겹쳤는가 (숫자 제외 7가지 문법 기준) ──
+    def pat_hits(title):
+        return sum(1 for gid, _lab, rx in GRAMMAR_RX if gid != "num" and rx.search(title))
+    gc_bands = [(0, 0, "0개"), (1, 1, "1개"), (2, 2, "2개"), (3, 3, "3개"), (4, 99, "4개 이상")]
+    grammar_count_rows = []
+    for lo, hi, lab in gc_bands:
+        s = surv_of([x for x in pool if lo <= pat_hits(x["title"]) <= hi])
+        grammar_count_rows.append({"label": lab, "lo": lo, "hi": hi, **s, "lifeDays": life_days(s["survPct"])})
 
     # ── 장수 제목 명예의 전당: 3주 연속 생존 91개의 문법 프로필 vs 기준(510개) ──
     surv_profile = []
@@ -232,15 +252,19 @@ def main():
         "index": index_rows,
         "latestWindow": {"from": latest_pair[0], "to": latest_pair[1]},
         "pool": {"prev": n_pool, "kept": k_pool, "survPct": pct(k_pool, n_pool),
-                 "dropped": n_pool - k_pool, "droppedPct": pct(n_pool - k_pool, n_pool)},
+                 "dropped": n_pool - k_pool, "droppedPct": pct(n_pool - k_pool, n_pool),
+                 "lifeDays": life_days(pct(k_pool, n_pool))},
         "latest": {"prev": n_lat, "kept": k_lat, "survPct": pct(k_lat, n_lat),
-                   "dropped": n_lat - k_lat, "droppedPct": pct(n_lat - k_lat, n_lat)},
+                   "dropped": n_lat - k_lat, "droppedPct": pct(n_lat - k_lat, n_lat),
+                   "lifeDays": life_days(pct(k_lat, n_lat))},
         "twoWeek": {"prev": two_prev, "kept": two_kept, "survPct": pct(two_kept, two_prev)},
         "threeWeek": {"prev": two_prev, "kept": three_kept, "survPct": pct(three_kept, two_prev)},
         "hall": hall,
         "grammar": grammar_rows,
         "length": length_rows,
         "responses": resp_rows,
+        "grammarCount": grammar_count_rows,
+        "lifeDaysFormula": "예상 수명(일) = 7 / (1 - 1주 생존율). 측정이 1주 단위라 매주 생존율이 같다고 볼 때의 기댓값(기하분포)이며, 관측된 1주 생존율을 일 단위로 환산한 근사치입니다.",
         "byCat": by_cat,
         "method": "같은 URL이 직전 주 인용 목록에 있고 다음 주 인용 목록에도 있으면 생존. 대표 6개 카테고리 · citations domains[].urls[] title 있는 항목(상위 50개 도메인 기준).",
     }
@@ -257,7 +281,10 @@ def main():
     for r in length_rows:
         print("  len", r["label"], r["n"], r["kept"], r["survPct"])
     for r in resp_rows:
-        print("  resp", r["label"], r["n"], r["kept"], r["survPct"])
+        print("  resp", r["label"], r["n"], r["kept"], r["survPct"], r["lifeDays"])
+    for r in grammar_count_rows:
+        print("  gcount", r["label"], r["n"], r["kept"], r["survPct"], r["lifeDays"])
+    print("  lifeDays pool", life_days(pct(k_pool, n_pool)))
     print("  hall: 3주 연속", hall["n"], "/", hall["of"], f'{hall["pct"]}%', "· 문법",
           [(g["label"], g["pct"], g["basePct"]) for g in surv_profile])
     for r in by_cat:
