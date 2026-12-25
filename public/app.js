@@ -742,12 +742,12 @@
     F(700, 46, SERIF); ctx.fillStyle = INK; ctx.fillText("예상 수명 " + lifeDaysOf(gp) + "일", bx + 156 + 26, y - 24);
     y += 40;
     F(400, 21, MONO); ctx.fillStyle = MUTED;
-    ctx.fillText("측정 주 4개 추적 · 직전 주 제목 " + fmtN(l.pool.prev) + "개 중 " + fmtN(l.pool.kept) + "개(" + l.pool.survPct + "%) 생존 · 최신 주 " + l.latest.survPct + "%", X, y); y += 30;
+    ctx.fillText("측정 주 4개 추적 · 직전 주 제목 " + fmtN(l.pool.prev) + "개 중 " + fmtN(l.pool.kept) + "개(" + l.pool.survPct + "%) 생존 · 최신 주 " + l.latest.survPct + "%", X, y); y += 36;
     /* 유통기한 도장 — 오늘 발행 기준 */
     var stampT = "유통기한 " + expiryISO(gp) + " (오늘 발행 기준)";
     F(700, 22, MONO); var stw = ctx.measureText(stampT).width + 28;
     ctx.strokeStyle = RED; ctx.lineWidth = 3; ctx.strokeRect(X, y - 22, stw, 32);
-    ctx.fillStyle = RED; ctx.fillText(stampT, X + 14, y + 1); y += 34;
+    ctx.fillStyle = RED; ctx.fillText(stampT, X + 14, y + 1); y += 42;
     rule(y, RULE, 2); y += 44;
 
     /* 걸린 문법 + 생존율 */

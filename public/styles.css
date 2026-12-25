@@ -350,6 +350,7 @@ section { margin: 0 0 30px; }
 .fp-rules { margin: 10px 0 0; padding: 8px 10px; border: 1px solid var(--red); background: rgba(200,65,43,.05); font-size: 13px; line-height: 1.6; color: var(--ink); }
 .fp-rules-t { font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; background: var(--red); color: var(--paper); padding: 2px 6px 1px; margin-right: 6px; vertical-align: 1px; }
 .fp-rules b { font-family: var(--serif); font-weight: 700; color: var(--red); }
+.fp-rules .fp-rules-t { font-family: var(--mono); font-weight: 700; color: var(--paper); }
 .life-sim b { font-family: var(--mono); color: var(--red); }
 
 .life-rw { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--ink); background: var(--paper-2); }
