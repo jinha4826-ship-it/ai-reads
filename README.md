@@ -74,7 +74,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 /* 1280px 배치: 이름판 58px · 제목 3안 3열(grid 337.3px×3, gap 26px) · 1면 발견 3열(+전체 폭 교차표) · 문법·명예의 전당 2열 */
 ```
 
-**375×812 첫 화면 실측 배치도** (Playwright 실측 px · `scrollWidth 375` · 콘솔 오류 0 · 2026-12-26 배포본 `5494f423`)
+**375×812 첫 화면 실측 배치도** (Playwright 실측 px · `scrollWidth 375` · 콘솔 오류 0 · 2026-12-26 배포본 `67681ccd`)
 
 ```
 0   ┌──────────────────────────────────────────────┐
