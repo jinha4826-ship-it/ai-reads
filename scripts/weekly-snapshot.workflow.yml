@@ -1,0 +1,57 @@
+name: weekly-genrank-snapshot
+
+# GenRank.com 한국어 지수는 일요일 00:00 KST에 시작해 01:30 KST 무렵 발행된다.
+# 일요일은 API 한도가 낮으므로(분당 10건·하루 100건) 월요일 오전에 내려받는다.
+# 이 워크플로는 ‘새 측정 주’를 받아 스냅샷 → 제목 수명(lifespan.json: 사망 곡선 · 문법×올린 곳 ·
+# 수명 모델) → /feed.ics → bootstrap.js → 정적 프리렌더(index.html) → /c/ 622 · /q/ 39 · sitemap 까지
+# 다시 만든 뒤 커밋합니다. 브라우저(app.js)는 열릴 때마다 /data/lifespan.json 을 no-store 로 다시 읽어
+# localStorage(ai-reads-seen-week-v1)의 마지막 측정 주와 비교하고, 새 주면 저장한 제목을 다시 계산합니다.
+on:
+  schedule:
+    - cron: "10 0 * * 1"   # 매주 월요일 09:10 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright Chromium (static prerender)
+        run: |
+          python3 -m pip install playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Fetch weekly snapshot from GenRank API v2 and rebuild data
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        # snapshot.py → citations · questions · question_results · sources · findings
+        #   → fetch_history.py(과거 주) → lifespan.py(1주 생존율 · 사망 곡선 · 문법×올린 곳 · 수명 모델)
+        #   → build_feed.py(/feed.ics) → build_bootstrap.py(public/data/bootstrap.js)
+        run: python3 scripts/snapshot.py
+      - name: Rebuild static pages from the new week
+        run: |
+          cp scripts/index.template.html public/index.html
+          python3 scripts/prerender.py
+          python3 scripts/build_pages.py
+      - name: Commit updated snapshot and rebuilt pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "data: weekly GenRank snapshot + lifespan/model rebuild $(date -u +%Y-%m-%d)"
+            git push
+          fi
+      - name: Deploy to Cloudflare Pages (only when CLOUDFLARE_API_TOKEN secret exists)
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: python3 scripts/deploy_pages.py

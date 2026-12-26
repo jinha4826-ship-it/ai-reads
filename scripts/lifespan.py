@@ -18,6 +18,7 @@
 import glob
 import html
 import json
+import math
 import os
 import re
 from datetime import datetime, timezone
@@ -66,6 +67,84 @@ def life_days(p):
 
 def grammar_hits(title):
     return sum(1 for _gid, _lab, rx in GRAMMAR_RX if rx.search(title))
+
+
+# ── 수명 예측 모델(로지스틱 주효과) — 표준 라이브러리만으로 적합한다 ──
+# 입력 특성: 제목 문법 7가지 + 숫자 + 길이 구간 4개(20~29자가 기준) + 올릴 곳(출처 유형 8개, 기업·기타가 기준)
+MODEL_TYPES = ["portal", "social", "directory", "community", "shopping", "public", "media", "reference"]
+
+
+def _solve(A, b):
+    """가우스 소거법(부분 피벗)으로 A x = b 풀이."""
+    n = len(b)
+    M = [list(A[i]) + [b[i]] for i in range(n)]
+    for col in range(n):
+        piv = max(range(col, n), key=lambda r: abs(M[r][col]))
+        if abs(M[piv][col]) < 1e-12:
+            continue
+        M[col], M[piv] = M[piv], M[col]
+        pv = M[col][col]
+        for j in range(col, n + 1):
+            M[col][j] /= pv
+        for r in range(n):
+            if r != col and M[r][col]:
+                f = M[r][col]
+                for j in range(col, n + 1):
+                    M[r][j] -= f * M[col][j]
+    return [M[i][n] for i in range(n)]
+
+
+def _logistic_fit(rows, d, l2=0.5, iters=40):
+    """L2 규제 로지스틱 회귀 — 뉴턴(IRLS) 법. rows = [(x, y)], x[0] = 1(절편)."""
+    w = [0.0] * d
+    for _ in range(iters):
+        g = [0.0] * d
+        H = [[0.0] * d for _ in range(d)]
+        for x, y in rows:
+            z = 0.0
+            for i in range(d):
+                if x[i]:
+                    z += w[i] * x[i]
+            p = 1.0 / (1.0 + math.exp(-z)) if z > -700 else 0.0
+            W = p * (1 - p)
+            diff = p - y
+            for i in range(d):
+                xi = x[i]
+                if not xi:
+                    continue
+                g[i] += xi * diff
+                wi = W * xi
+                Hi = H[i]
+                for j in range(d):
+                    xj = x[j]
+                    if xj:
+                        Hi[j] += wi * xj
+        for i in range(1, d):
+            g[i] += l2 * w[i]
+            H[i][i] += l2
+        step = _solve(H, g)
+        w = [w[i] - step[i] for i in range(d)]
+        if max(abs(s) for s in step) < 1e-7:
+            break
+    return w
+
+
+def _auc(ys, ps):
+    order = sorted(range(len(ps)), key=lambda i: ps[i])
+    n1 = sum(ys)
+    n0 = len(ys) - n1
+    ranks = [0.0] * len(ps)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and ps[order[j + 1]] == ps[order[i]]:
+            j += 1
+        r = (i + j) / 2.0 + 1
+        for k in range(i, j + 1):
+            ranks[order[k]] = r
+        i = j + 1
+    s1 = sum(ranks[i] for i in range(len(ys)) if ys[i])
+    return (s1 - n1 * (n1 + 1) / 2.0) / (n1 * n0) if n1 and n0 else 0.0
 
 
 def load(path):
@@ -131,7 +210,7 @@ def main():
             cu = by_key_week[key].get(b, {})
             for url, meta in pa.items():
                 pool.append({"title": meta["title"], "kept": url in cu, "responses": meta["responses"],
-                             "domain": meta["domain"], "type": meta["type"], "key": key})
+                             "domain": meta["domain"], "type": meta["type"], "key": key, "win": (a, b)})
             wt += len(pa); wk += sum(1 for url in pa if url in cu)
         index_rows.append({"from": a, "to": b, "prev": wt, "kept": wk, "pct": pct(wk, wt)})
 
@@ -228,6 +307,106 @@ def main():
     for d in top_domains:
         d["survPct"] = pct(d["kept"], d["n"])
 
+    # ── 사망 곡선: 한 주에 인용된 제목 코호트를 끝까지 추적한 생존율 곡선 + 조건부 생존율 ──
+    def cohort_curve(start_week):
+        base = []
+        for key in keys:
+            for url in by_key_week[key].get(start_week, {}):
+                base.append((key, url))
+        pts = []
+        for j, w in enumerate(weeks[weeks.index(start_week):]):
+            alive = sum(1 for key, url in base if url in by_key_week[key].get(w, {}))
+            pts.append({"week": j, "weekStart": w, "kept": alive, "pct": pct(alive, len(base))})
+        return {"from": start_week, "n": len(base), "points": pts}
+
+    curves = [cohort_curve(w) for w in weeks[:-1]]
+    cond = []
+    for step in (1, 2, 3):
+        n_from = k_from = 0
+        for c in curves:
+            pts = c["points"]
+            if len(pts) > step:
+                n_from += pts[step - 1]["kept"]
+                k_from += pts[step]["kept"]
+        if n_from:
+            cond.append({"step": step, "n": n_from, "kept": k_from, "pct": pct(k_from, n_from)})
+    death = {
+        "cohort": sorted(curves, key=lambda c: -len(c["points"]))[0],
+        "cohorts": curves,
+        "conditional": cond,
+        "note": "각 측정 주에 인용된 제목(URL)을 출발점으로 삼아 그 뒤 측정 주에 같은 URL이 남아 있는지 셌습니다. conditional[k]는 k주를 넘긴 제목이 그다음 주에도 남은 비율입니다.",
+    }
+
+    # ── 문법 × 올린 곳(출처 유형) 교차표: 같은 문법도 올린 곳에서 수명이 갈리는지 ──
+    ty_gram = []
+    for tid, lab in TYPE_LABELS:
+        items = [x for x in pool if x["type"] == tid]
+        if len(items) < 40:
+            continue
+        for gid, glab, rx in GRAMMAR_RX:
+            if gid == "num":
+                continue
+            s = surv_of([x for x in items if rx.search(x["title"])])
+            if s["n"] >= 10:
+                ty_gram.append({"type": tid, "typeLabel": lab, "grammar": gid, "label": glab,
+                                "n": s["n"], "kept": s["kept"], "survPct": s["survPct"],
+                                "lifeDays": life_days(s["survPct"])})
+
+    # ── 수명 예측 모델: 1주 생존율 ~ 문법 7 + 숫자 + 길이 구간 + 올릴 곳(출처 유형) ──
+    MODEL_NAMES = (["intercept"] + [gid for gid, _l, _rx in GRAMMAR_RX] + ["num", "len_lt20", "len_30_39", "len_40_59", "len_60p"] + MODEL_TYPES)
+
+    def model_x(title, tid):
+        x = [1.0]
+        for _gid, _lab, rx in GRAMMAR_RX:
+            x.append(1.0 if rx.search(title) else 0.0)
+        x.append(1.0 if re.search(r"\d", title) else 0.0)
+        L = len(title)
+        x += [1.0 if L < 20 else 0.0, 1.0 if 30 <= L < 40 else 0.0,
+              1.0 if 40 <= L < 60 else 0.0, 1.0 if L >= 60 else 0.0]
+        for mt in MODEL_TYPES:
+            x.append(1.0 if tid == mt else 0.0)
+        return x
+
+    def model_p(w, title, tid):
+        x = model_x(title, tid)
+        z = sum(a * b for a, b in zip(w, x))
+        return 1.0 / (1.0 + math.exp(-z)) if z > -700 else 0.0
+
+    def logloss(ys, ps):
+        return -sum(y * math.log(max(p, 1e-12)) + (1 - y) * math.log(max(1 - p, 1e-12)) for y, p in zip(ys, ps)) / len(ys)
+
+    w_full = _logistic_fit([(model_x(x["title"], x["type"]), x["kept"]) for x in pool], len(MODEL_NAMES), l2=0.5)
+    ps_full = [model_p(w_full, x["title"], x["type"]) for x in pool]
+    ys_full = [x["kept"] for x in pool]
+    last_win = windows[-1]
+    tr_rows = [x for x in pool if x["win"] != last_win]
+    te_rows = [x for x in pool if x["win"] == last_win]
+    w_hold = _logistic_fit([(model_x(x["title"], x["type"]), x["kept"]) for x in tr_rows], len(MODEL_NAMES), l2=0.5)
+    ps_hold = [model_p(w_hold, x["title"], x["type"]) for x in te_rows]
+    ys_hold = [x["kept"] for x in te_rows]
+    order = sorted(range(len(ps_full)), key=lambda i: ps_full[i])
+    calib = []
+    for q in range(5):
+        seg = order[q * len(order) // 5:(q + 1) * len(order) // 5]
+        calib.append({"predPct": round(sum(ps_full[i] for i in seg) / len(seg) * 100, 1),
+                      "obsPct": pct(sum(ys_full[i] for i in seg), len(seg)), "n": len(seg)})
+    model = {
+        "type": "logistic-main-effects",
+        "names": MODEL_NAMES,
+        "coef": {n: round(c, 4) for n, c in zip(MODEL_NAMES, w_full)},
+        "l2": 0.5, "n": len(pool),
+        "auc": round(_auc(ys_full, ps_full), 3),
+        "logloss": round(logloss(ys_full, ps_full), 3),
+        "brier": round(sum((p - y) ** 2 for y, p in zip(ys_full, ps_full)) / len(ys_full), 3),
+        "calibration": calib,
+        "holdout": {"window": "%s→%s" % last_win, "n": len(te_rows), "obsPct": pct(sum(ys_hold), len(ys_hold)),
+                    "predPct": round(sum(ps_hold) / len(ps_hold) * 100, 1),
+                    "auc": round(_auc(ys_hold, ps_hold), 3), "logloss": round(logloss(ys_hold, ps_hold), 3),
+                    "coef": {n: round(c, 4) for n, c in zip(MODEL_NAMES, w_hold)}},
+        "features": "문법 7가지 + 숫자 + 길이 구간(20~29자가 기준) + 올릴 곳(출처 유형 8개, 기업·기타가 기준). 1주 생존 확률 p = 1/(1+e^-z), 예상 수명 = 7/(1-p)일.",
+        "note": "주효과만 넣은 로지스틱 회귀입니다. 교차항(문법×올린 곳)이 없어 ‘문법 효과’와 ‘올린 곳 효과’를 더해 계산합니다. 관측된 출처 유형별 차이는 올린 곳 효과와 제목 구성 차이가 섞인 값입니다.",
+    }
+
     # ── 인용 문법을 몇 개 겹쳤는가 (숫자 제외 7가지 문법 기준) ──
     def pat_hits(title):
         return sum(1 for gid, _lab, rx in GRAMMAR_RX if gid != "num" and rx.search(title))
@@ -285,6 +464,9 @@ def main():
         "grammarCount": grammar_count_rows,
         "byType": type_rows,
         "topDomains": top_domains,
+        "typeGrammar": ty_gram,
+        "deathCurve": death,
+        "model": model,
         "lifeDaysFormula": "예상 수명(일) = 7 / (1 - 1주 생존율). 측정이 1주 단위라 매주 생존율이 같다고 볼 때의 기댓값(기하분포)이며, 관측된 1주 생존율을 일 단위로 환산한 근사치입니다.",
         "byCat": by_cat,
         "method": "같은 URL이 직전 주 인용 목록에 있고 다음 주 인용 목록에도 있으면 생존. 대표 6개 카테고리 · citations domains[].urls[] title 있는 항목(상위 50개 도메인 기준).",
@@ -309,6 +491,13 @@ def main():
         print("  type", r["id"], r["label"], r["n"], r["kept"], r["survPct"])
     for r in top_domains:
         print("  domain", r["domain"], r["n"], r["kept"], r["survPct"])
+    for c in curves:
+        print("  curve", c["from"], [(pt["week"], pt["kept"], pt["pct"]) for pt in c["points"]])
+    print("  conditional", [(c["step"], c["kept"], c["n"], c["pct"]) for c in cond])
+    for r in ty_gram:
+        print("  typegram", r["typeLabel"], r["label"], r["kept"], "/", r["n"], r["survPct"])
+    print("  model auc", model["auc"], "logloss", model["logloss"], "holdout", model["holdout"]["auc"],
+          "pred", model["holdout"]["predPct"], "obs", model["holdout"]["obsPct"], "coef", model["coef"])
     print("  lifeDays pool", life_days(pct(k_pool, n_pool)))
     print("  hall: 3주 연속", hall["n"], "/", hall["of"], f'{hall["pct"]}%', "· 문법",
           [(g["label"], g["pct"], g["basePct"]) for g in surv_profile])

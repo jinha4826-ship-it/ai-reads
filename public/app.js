@@ -9,7 +9,11 @@
   var BOOT_KEY = "software-social-dating";
   var BASE = "https://ai-reads.pages.dev";
   var STORE_KEY = "ai-reads-titles-v1";
+  var CH_KEY = "ai-reads-channel-v1";
+  var WEEK_KEY = "ai-reads-seen-week-v1";
   var GRQ = "https://www.genrank.com/ko-kr";
+
+  function loadChannel() { try { return localStorage.getItem(CH_KEY) || "portal"; } catch (e) { return "portal"; } }
 
   var MODELS = [
     { id: "openai/gpt-6-luna", label: "ChatGPT" },
@@ -54,6 +58,7 @@
     titles: [], counts: {}, newInfo: null, ideas: [], cardI: 0,
     findings: (BOOT && BOOT.findings) || null, sourcesSource: "boot", srcTok: 0,
     lifespan: (BOOT && BOOT.lifespan) || null, sug: null, sugTok: 0,
+    channel: loadChannel(), lifespanFresh: false, lifespanPrevWeek: null,
     saved: loadSaved(), stale: null, err: null, searched: null
   };
 
@@ -240,12 +245,67 @@
     toast("발행·수명 점검 캘린더(.ics)를 내려받았습니다 — 내일 20:00 발행 + 일요일 09:00 제목 수명 점검");
   }
 
+  /* 저장한 제목들의 ‘유통기한 D-Day’를 한 파일로 — 예상 유통기한 날 09:00 KST에 알림 */
+  function icsExpiry() {
+    if (!state.saved.length) { toast("저장한 제목이 없습니다 — 제목 3안의 ‘제목 저장’을 먼저 눌러 주세요"); return; }
+    var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AI가 인용한 제목//ai-reads//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"];
+    var now = new Date();
+    function f(d) { return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00Z"; }
+    var n = 0;
+    state.saved.forEach(function (s, i) {
+      var ch = s.ch || "portal";
+      var p = predictPct(s.title, ch); if (p == null) p = s.pct;
+      if (p == null) return;
+      var days = lifeDaysOf(p); if (days == null || !s.at) return;
+      var k = new Date(s.at + days * 86400000 + 9 * 3600 * 1000);
+      var start = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate(), 0, 0, 0)); // 그 날 09:00 KST
+      var end = new Date(start.getTime() + 30 * 60 * 1000);
+      var dayIso = start.toISOString().slice(0, 10);
+      lines.push("BEGIN:VEVENT", "UID:" + s.at + "-" + i + "-expiry@ai-reads.pages.dev", "DTSTAMP:" + f(now),
+        "DTSTART:" + f(start), "DTEND:" + f(end),
+        "SUMMARY:" + icsEsc("제목 유통기한: " + s.title),
+        "DESCRIPTION:" + icsEsc("[" + (s.catName || s.key || "") + "] " + dayIso + "이 예상 유통기한입니다 — 예상 수명 " + days + "일 · 1주 생존 " + p + "% · 올릴 곳 " + chLabel(ch) + ". 새 측정 주마다 다시 검사하세요. 데이터: GenRank.com · https://ai-reads.pages.dev/"),
+        "URL:https://ai-reads.pages.dev/",
+        "BEGIN:VALARM", "TRIGGER:-PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + icsEsc("제목 유통기한 D-Day — 다시 검사하세요"), "END:VALARM",
+        "END:VEVENT");
+      n++;
+    });
+    lines.push("END:VCALENDAR");
+    if (!n) { toast("유통기한을 계산할 수 있는 저장 제목이 없습니다"); return; }
+    var blob = new Blob([lines.map(icsFold).join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ai-reads-expiry.ics";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 600);
+    toast("저장한 제목 " + n + "개의 유통기한 알림 캘린더(.ics)를 내려받았습니다");
+  }
+
   /* ───────────────────────── 저장(localStorage) ───────────────────────── */
   function loadSaved() {
     try { var j = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); return Array.isArray(j.saved) ? j.saved : []; } catch (e) { return []; }
   }
   function persistSaved() { try { localStorage.setItem(STORE_KEY, JSON.stringify({ saved: state.saved })); } catch (e) { /* 저장소 막힘은 무시 */ } }
   function isSaved(title) { return state.saved.some(function (s) { return s.title === title; }); }
+
+  /* ───────────────────────── 새 주 감지: 매번 /data/lifespan.json 을 no-store 로 다시 읽어
+     localStorage(ai-reads-seen-week-v1)에 마지막으로 본 측정 주와 비교한다. 새 주가 열렸으면
+     저장한 제목의 생존율·유통기한을 다시 계산하고 화면에 ‘새 측정 주’ 띠를 띄운다. */
+  function refreshLifespan() {
+    return fetch("/data/lifespan.json", { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("no lifespan"); return r.json(); })
+      .then(function (j) {
+        if (!j || !j.week_start) return;
+        var seen = null; try { seen = localStorage.getItem(WEEK_KEY); } catch (e) { /* 무시 */ }
+        state.lifespanPrevWeek = seen;
+        state.lifespanFresh = !!(seen && seen !== j.week_start);
+        state.lifespan = j;
+        try { localStorage.setItem(WEEK_KEY, j.week_start); } catch (e) { /* 무시 */ }
+        if (state.snap) { state.ideas = buildIdeas(); render(); }
+        if (state.lifespanFresh) toast("새 측정 주 " + j.week_start + " 반영 — 유통기한을 다시 찍었습니다");
+      })
+      .catch(function () { /* 실패하면 부트에 들어 있는 이번 주 lifespan 으로 계속 */ });
+  }
 
   /* ───────────────────────── 데이터 → 파생값 ───────────────────────── */
   function titlesOf(snap) {
@@ -290,12 +350,68 @@
   }
   function ideLifePct(it) {
     var l = life(); if (!l) return null;
-    var ids = ((it && it.match) || []).filter(function (id) { return id !== "num"; });
-    if (!ids.length) ids = (it && it.match) || [];
+    if (it && it.title && l.model) {
+      var mp = predictPct(it.title, it.ch || state.channel);
+      if (mp != null) return mp;
+    }
+    return gramAvgPct(it && it.match);
+  }
+  /* 문법별 1주 생존율 단순 평균 — 모델이 없을 때의 대체값과 문법 안내 문구에 쓴다 */
+  function gramAvgPct(match) {
+    var l = life(); if (!l) return null;
+    var ids = (match || []).filter(function (id) { return id !== "num"; });
+    if (!ids.length) ids = (match || []);
     var vals = ids.map(function (id) { var g = gramSurv(id); return g ? g.survPct : null; }).filter(function (v) { return v != null; });
     if (!vals.length) return l.pool ? l.pool.survPct : null;
     var sum = 0; vals.forEach(function (v) { sum += v; });
     return Math.round(sum / vals.length * 10) / 10;
+  }
+
+  /* ───────────────────────── 올릴 곳(출처 유형) · 수명 예측 모델 · 유통기한 도장 ─────────────────────────
+     lifespan.json 의 model(로지스틱 주효과: 문법 7 + 숫자 + 길이 구간 + 올릴 곳 8종)을 그대로 계산한다.
+     p = 1 / (1 + e^-z)  →  1주 생존율, 예상 수명 = 7 / (1 - p)일, 유통기한 = 오늘 + 예상 수명. */
+  var CH_ORDER = ["portal", "social", "community", "directory", "media", "shopping"];
+  var CH_SHORT = { portal: "포털·블로그", social: "유튜브·인스타", community: "커뮤니티·카페", directory: "지도·앱스토어", media: "언론 매체", shopping: "쇼핑", public: "공공기관", other: "기업·기타" };
+  function chRow(id) {
+    var l = life(); var bt = (l && l.byType) || [];
+    for (var i = 0; i < bt.length; i++) if (bt[i].id === id) return bt[i];
+    return null;
+  }
+  function chLabel(id) { var r = chRow(id); return CH_SHORT[id] || (r && r.label) || String(id || ""); }
+  function chChips() {
+    return CH_ORDER.map(function (id) { return chRow(id); }).filter(function (x) { return !!x; });
+  }
+  /* 그 유형에서 표본이 가장 큰 도메인 — 예: portal → blog.naver.com 32.8%, community → cafe.naver.com 0% */
+  function chDomainHint(id) {
+    var l = life(); var td = (l && l.topDomains) || []; var pick = null;
+    for (var i = 0; i < td.length; i++) if (td[i].type === id && (!pick || td[i].n > pick.n)) pick = td[i];
+    return pick;
+  }
+  function predictPct(title, ch) {
+    var l = life(); var m = l && l.model && l.model.coef;
+    if (!m) return null;
+    var t = String(title || "").trim(); if (!t) return null;
+    var z = m.intercept || 0;
+    for (var i = 0; i < GRAM.length; i++) { if (GRAM[i].rx.test(t)) z += (m[GRAM[i].id] || 0); }
+    var L = t.length;
+    if (L < 20) z += m.len_lt20 || 0;
+    else if (L >= 60) z += m.len_60p || 0;
+    else if (L >= 40) z += m.len_40_59 || 0;
+    else if (L >= 30) z += m.len_30_39 || 0;
+    ch = ch || state.channel || "portal";
+    if (ch !== "other") z += (m[ch] || 0);
+    if (z > 30) return 99.9; if (z < -30) return 0;
+    return Math.round(1000 / (1 + Math.exp(-z))) / 10;
+  }
+  /* 유통기한 도장 — 오늘(KST) 발행 기준 예상 날짜와 수명(일) */
+  function stampHTML(p, opts) {
+    if (p == null) return "";
+    opts = opts || {};
+    var ex = expiryISO(p); if (!ex) return "";
+    var days = lifeDaysOf(p);
+    var chNote = opts.ch ? ' · ' + chLabel(opts.ch) : '';
+    return '<span class="stamp" title="오늘 발행하면 예상 유통기한 — 1주 생존율을 7/(1-p)일로 환산"><span class="stamp-k">AI 인용 유통기한' + esc(chNote) + '</span><b class="stamp-d">' + esc(ex) + '</b></span>'
+      + (opts.noSide ? '' : '<span class="stamp-side"><b class="stamp-days">수명 ' + days + '일</b><span class="stamp-sub">1주 생존 ' + p + '% · ' + lifeGrade(p) + '</span></span>');
   }
   function lifeGrade(p) {
     if (p == null) return "";
@@ -441,10 +557,10 @@
     var method = (snap && snap.citations && snap.citations.meta && snap.citations.meta.methodology_version) || meta.methodology_version || "";
     var qn = snap && snap.questions && snap.questions.total != null ? snap.questions.total : (snap && snap.questions ? (snap.questions.questions || []).length : null);
     var nm = nextMeasure();
-    $("weekline").innerHTML = '출처: <b>GenRank.com</b> · 측정 주 <b>' + esc(week) + ' (일)</b>' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST'
+    $("weekline").innerHTML = '출처: <b>GenRank.com</b> · 측정 주 <b>' + esc(week) + ' (일)</b>' + '<span class="wl-opt">' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST' + '</span>'
       + ' · <span class="week-next">다음 새 측정 주 ' + esc(nm.iso) + '까지 D-' + nm.d + '</span>'
-      + ' · <a class="week-feed" href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 알림 구독</a>'
-      + ' · <a class="week-feed" href="https://github.com/jinha4826-ship-it/ai-reads/blob/main/.github/workflows/snapshot.yml" target="_blank" rel="noopener">매주 월요일 09:10 자동 갱신(snapshot.yml) ↗</a>';
+      + '<span class="wl-opt"> · <a class="week-feed" href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 알림 구독</a></span>'
+      + '<span class="wl-opt"> · <a class="week-feed" href="https://github.com/jinha4826-ship-it/ai-reads/blob/main/.github/workflows/snapshot.yml" target="_blank" rel="noopener">매주 월요일 09:10 자동 갱신(snapshot.yml) ↗</a></span>';
     // 대표 카테고리 칩
     var reps = (BOOT && BOOT.reps) || [];
     var html = reps.map(function (r) {
@@ -549,6 +665,12 @@
     raw.push('[수명 5] 2주 생존(' + (l.weeks[1] || '') + '→' + (l.weeks[3] || '') + ') ' + (tw.kept || '') + '/' + (tw.prev || '') + ' (' + (tw.survPct || '') + '%) · 3주 연속 ' + (th.kept || '') + '/' + (th.prev || '') + ' (' + (th.survPct || '') + '%)');
     raw.push('[수명 6] 출처 유형별(citations domains[].type) — ' + (l.byType || []).map(function (x) { return x.label + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
     raw.push('  도메인(표본 20개 이상) — ' + (l.topDomains || []).map(function (x) { return x.domain + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
+    if (l.deathCurve) {
+      raw.push('[수명 7] 사망 곡선 — ' + (l.deathCurve.cohorts || []).map(function (c) { return c.from + ' 코호트 ' + c.n + '개: ' + c.points.map(function (pt) { return pt.week + '주 ' + pt.kept + ' (' + pt.pct + '%)'; }).join(' → '); }).join(' | '));
+      raw.push('  조건부 생존 — ' + (l.deathCurve.conditional || []).map(function (c) { return c.step + '주차→다음 주 ' + c.kept + '/' + c.n + ' (' + c.pct + '%)'; }).join(' · '));
+    }
+    if (l.typeGrammar) raw.push('[수명 8] 문법 × 올린 곳 — ' + l.typeGrammar.map(function (x) { return x.typeLabel + '·' + x.label + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
+    if (l.model) raw.push('[수명 9] 수명 모델 — 로지스틱 주효과 n=' + l.model.n + ' AUC ' + l.model.auc + ' logloss ' + l.model.logloss + ' · 홀드아웃(' + l.model.holdout.window + ', n=' + l.model.holdout.n + ') AUC ' + l.model.holdout.auc + ' 예측 ' + l.model.holdout.predPct + '% vs 실제 ' + l.model.holdout.obsPct + '% · 계수 ' + JSON.stringify(l.model.coef));
     raw.push('  재현: python3 scripts/fetch_history.py → scripts/lifespan.py → public/data/lifespan.json (원시 스냅샷: public/data/snapshots/*.json · history-*.json)');
     raw.push('[출처 1] 겹침 — 질문 ' + o.questions + ' · URL 합집합 ' + o.urls + ' · 1곳만 ' + o.single + ' (' + o.singlePct + '%) · 2곳 ' + (dist['2'] || 0) + ' · 3곳 ' + (dist['3'] || 0) + ' · 4곳 ' + (dist['4'] || 0) + ' · 5곳 이상 ' + o.fivePlus);
     raw.push('  API: GET /questions/{slug}/results?language=ko → data.responses[6].citations[].url (39개 질문)');
@@ -560,6 +682,16 @@
       + '<p class="kicker">02 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적' + esc(live) + '</span></p>'
       + '<h2 class="fp-lead">제목에도 <em>유통기한</em>이 있다 — AI가 인용한 제목의 <em>평균 수명</em>은 <span class="fp-big">' + lifeDaysOf(p.survPct) + '일</span></h2>'
       + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' 네 번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(1주 수명 ' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 그 1주 생존율이 매주 같다고 보고 일로 환산하면 <b>평균 수명 ' + lifeDaysOf(p.survPct) + '일</b>입니다(7÷(1−' + (p.survPct / 100).toFixed(3) + '), 근사치). 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.' + ((l.index && l.index.length) ? ' <b class="fp-index">주간 제목 수명 지수</b> ' + l.index.map(function (x) { return x.pct + '%'; }).join(' → ') + ' (' + l.index.map(function (x) { return x.from.slice(5).replace('-', '.') + '→' + x.to.slice(5).replace('-', '.') + ' ' + fmtN(x.prev) + '개'; }).join(' · ') + ')' : '') + '</p>'
+      + (function () {
+          var dc = l.deathCurve; if (!dc || !dc.cohort || !dc.cohort.points || dc.cohort.points.length < 3) return '';
+          var co = dc.cohort, pts = co.points, w1 = pts[1] || {};
+          var cond1 = (dc.conditional || [])[1] || null;
+          var bars = pts.map(function (pt) {
+            return '<li><span class="dc-w">' + pt.week + '주</span><span class="dc-bar"><i style="width:' + Math.max(2, Math.min(100, pt.pct)) + '%"></i></span><b class="dc-pct">' + pt.pct + '%</b><span class="dc-n">' + fmtN(pt.kept) + '개</span></li>';
+          }).join('');
+          return '<div class="death" aria-label="사망 곡선"><p class="death-h"><b class="death-t">사망 곡선</b>' + esc(co.from) + ' 인용 제목 ' + fmtN(co.n) + '개를 ' + (pts.length - 1) + '주 추적 — 첫 주에 ' + Math.round(100 - w1.pct) + '%가 사라지고, 1주를 넘긴 제목은 다음 주에도 ' + (cond1 ? cond1.pct + '%(' + fmtN(cond1.kept) + '개 중 ' + fmtN(cond1.n) + '개)' : '—') + '가 남았다</p>'
+            + '<ol class="death-bars">' + bars + '</ol></div>';
+        })()
       + '<ol class="fp-list">'
       + '<li class="fp-item"><span class="fp-num">' + yr.survPct + '%</span><div><h3 class="fp-h">최신·연도 제목은 38.6%가 살고, 질문형은 24.9%만 남는다</h3>'
       + '<p class="fp-p">문법별 1주 생존율(풀링 ' + fmtN(p.prev) + '개): <b>최신·연도 ' + yr.survPct + '%</b>(' + fmtN(yr.n) + '개) · 비교·차이 ' + cm.survPct + '% · 가이드·정리 ' + gd.survPct + '% · 후기·실사용 ' + rv.survPct + '% · 추천·TOP ' + rc.survPct + '% · 가격·무료 ' + pr.survPct + '% · <b>질문형 ' + qq.survPct + '%</b>. 최신 주만 봐도 최신·연도 ' + yr.latestSurvPct + '%(' + yr.latestN + '개 중 ' + yr.latestKept + ') vs 질문형 ' + qq.latestSurvPct + '%(' + qq.latestN + '개 중 ' + qq.latestKept + ').</p></div></li>'
@@ -577,8 +709,21 @@
           var td = (l.topDomains || []).slice(0, 6).map(function (x) { return esc(x.domain) + ' ' + x.survPct + '% (' + x.n + '개 중 ' + x.kept + '개)'; }).join(' · ');
           return '<li class="fp-item"><span class="fp-num">' + soc.survPct + '%</span><div><h3 class="fp-h">유튜브·인스타그램 제목은 ' + soc.n + '개 중 ' + soc.kept + '개만 다음 주에도 남는다 — 포털·블로그(' + por.survPct + '%)의 1/4</h3>'
             + '<p class="fp-p">같은 인용 제목이라도 <b>올린 곳</b>에 따라 수명이 갈립니다. 출처 유형별 1주 생존율(풀링 ' + fmtN(p.prev) + '개): <b>유튜브·인스타그램 ' + soc.survPct + '%</b>(' + soc.n + '개 중 ' + soc.kept + '개) · ' + mid + ' · 포털·블로그 ' + por.survPct + '%(' + por.n + '개) · 언론 매체 ' + (med ? med.survPct : '—') + '%(' + (med ? med.n : '—') + '개). 도메인별: ' + td + '.</p></div></li>'; })()
+      + (function () {
+          var tg = l.typeGrammar || []; if (tg.length < 4) return '';
+          function pick(t, g) { for (var i = 0; i < tg.length; i++) if (tg[i].type === t && tg[i].grammar === g) return tg[i]; return null; }
+          var poRev = pick('portal', 'rev'), soRec = pick('social', 'rec'), soYear = pick('social', 'year'), soCmp = pick('social', 'cmp'), meYear = pick('media', 'year'), coRev = pick('community', 'rev'), poQ = pick('portal', 'q'), soQ = pick('social', 'q');
+          if (!poRev || !soRec) return '';
+          var bestSoc = null; tg.forEach(function (x) { if (x.type === 'social' && (!bestSoc || x.survPct > bestSoc.survPct)) bestSoc = x; });
+          var f = function (x) { return x ? x.kept + '/' + x.n + ' = ' + x.survPct + '%' : '—'; };
+          return '<li class="fp-item fp-wide"><span class="fp-num">' + poRev.survPct + '%</span><div><h3 class="fp-h">같은 문법도 올린 곳에서 갈린다 — 포털·블로그 ‘후기·실사용’ ' + poRev.survPct + '% vs 유튜브·인스타그램 ‘추천·TOP’ ' + soRec.survPct + '%</h3>'
+            + '<p class="fp-p">문법 × 올린 곳 교차표(측정 주 4개 · 풀링 ' + fmtN(p.prev) + '개): <b>포털·블로그 ‘후기·실사용’ ' + f(poRev) + '</b>(' + lifeDaysOf(poRev.survPct) + '일) · <b>유튜브·인스타그램</b>은 ‘추천·TOP’ ' + f(soRec) + ' · ‘비교·차이’ ' + f(soCmp) + ' · ‘질문형’ ' + f(soQ) + ' · ‘최신·연도’ ' + f(soYear) + ' — 표본 30개가 넘는 문법은 모두 14% 이하입니다. 언론 매체 ‘최신·연도’ ' + f(meYear) + ' · 커뮤니티·카페 ‘후기·실사용’ ' + f(coRev) + '.</p>'
+            + '<p class="fp-p fp-p2">그래서 이 앱은 제목 3안에 <b>올릴 곳</b>을 먼저 고르게 하고, 같은 제목이라도 올릴 곳을 바꾸면 <b>유통기한 도장을 다시 찍습니다</b>. 질문형이 빨리 죽는 것도 카페·유튜브에 몰린 탓이 큽니다 — 포털·블로그 안에서는 ‘질문형’ ' + (poQ ? poQ.survPct + '%' : '—') + '로 포털 전체(' + (bt.portal ? bt.portal.survPct : '—') + '%)와 비슷합니다.</p></div></li>';
+        })()
       + '</ol>'
-      + '<p class="fp-rules"><b class="fp-rules-t">제목 수명 5법칙</b> ① 물음표를 붙이면 <b>' + (qq.survPct && yr.survPct ? (Math.round(yr.survPct / qq.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 질문형 ' + qq.survPct + '% vs 최신·연도 ' + yr.survPct + '% ② 60자를 넘기면 수명이 <b>1/3</b> — ' + len60.survPct + '% vs 20~29자 ' + len20.survPct + '% ③ 3개 이상 답변이 인용하면 <b>' + (r3.survPct && r1.survPct ? (Math.round(r3.survPct / r1.survPct * 10) / 10) : '—') + '배</b> 오래 산다 — ' + r3.survPct + '% vs 1개 ' + r1.survPct + '% ④ 인용 문법을 4개 이상 겹치면 <b>' + ((l.grammarCount && l.grammarCount[0] && l.grammarCount[l.grammarCount.length - 1]) ? (Math.round(l.grammarCount[l.grammarCount.length - 1].survPct / l.grammarCount[0].survPct * 10) / 10) : '—') + '배</b> 오래 산다 — 4개 이상 ' + ((l.grammarCount && l.grammarCount.length) ? l.grammarCount[l.grammarCount.length - 1].survPct : '—') + '% vs 0개 ' + ((l.grammarCount && l.grammarCount[0]) ? l.grammarCount[0].survPct : '—') + '% ⑤ 유튜브·인스타그램 제목은 <b>' + (bt.social && bt.portal && bt.portal.survPct ? (Math.round(bt.portal.survPct / bt.social.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 유튜브·인스타그램 ' + (bt.social ? bt.social.survPct : '—') + '% vs 포털·블로그 ' + (bt.portal ? bt.portal.survPct : '—') + '%</p>'
+      + '<p class="fp-rules"><b class="fp-rules-t">제목 수명 6법칙</b> ① 물음표를 붙이면 <b>' + (qq.survPct && yr.survPct ? (Math.round(yr.survPct / qq.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 질문형 ' + qq.survPct + '% vs 최신·연도 ' + yr.survPct + '% ② 60자를 넘기면 수명이 <b>1/3</b> — ' + len60.survPct + '% vs 20~29자 ' + len20.survPct + '% ③ 3개 이상 답변이 인용하면 <b>' + (r3.survPct && r1.survPct ? (Math.round(r3.survPct / r1.survPct * 10) / 10) : '—') + '배</b> 오래 산다 — ' + r3.survPct + '% vs 1개 ' + r1.survPct + '% ④ 인용 문법을 4개 이상 겹치면 <b>' + ((l.grammarCount && l.grammarCount[0] && l.grammarCount[l.grammarCount.length - 1]) ? (Math.round(l.grammarCount[l.grammarCount.length - 1].survPct / l.grammarCount[0].survPct * 10) / 10) : '—') + '배</b> 오래 산다 — 4개 이상 ' + ((l.grammarCount && l.grammarCount.length) ? l.grammarCount[l.grammarCount.length - 1].survPct : '—') + '% vs 0개 ' + ((l.grammarCount && l.grammarCount[0]) ? l.grammarCount[0].survPct : '—') + '% ⑤ 유튜브·인스타그램 제목은 <b>' + (bt.social && bt.portal && bt.portal.survPct ? (Math.round(bt.portal.survPct / bt.social.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 유튜브·인스타그램 ' + (bt.social ? bt.social.survPct : '—') + '% vs 포털·블로그 ' + (bt.portal ? bt.portal.survPct : '—') + '%'
+      + (function () { var tg = l.typeGrammar || []; function pk(t, g) { for (var i = 0; i < tg.length; i++) if (tg[i].type === t && tg[i].grammar === g) return tg[i]; return null; } var a = pk('portal', 'rev'), b = pk('social', 'rec'); return (a && b) ? ' ⑥ 같은 문법도 올린 곳에서 갈린다 — 포털·블로그 ‘후기·실사용’ <b>' + a.survPct + '%</b> vs 유튜브·인스타그램 ‘추천·TOP’ <b>' + b.survPct + '%</b>' : ''; })()
+      + '</p>'
       + '<p class="fp-foot">함께 보기 — 같은 질문에 6개 AI가 인용한 글 <b>' + fmtN(o.urls) + '개</b> 중 ' + fmtN(o.single) + '개(' + o.singlePct + '%)는 단 한 AI만 인용 · 3주 내내 인용된 제목 ' + (th.kept || '') + '개(' + (th.survPct || '') + '%) · 구글 AI 개요 출처 없음 ' + (g ? g.missedPct : '—') + '% · 인용 상위 100개 출처 중 ' + (s.top100.types[0] ? s.top100.types[0].domains : 0) + '개가 ' + esc(s.top100.types[0] ? s.top100.types[0].ko : '') + '</p>'
       + '<details class="raw fp-raw"><summary>이번 주 1면 수치의 API 원시값 보기 (검증용)</summary><pre>' + esc(raw.join('\n')) + '</pre></details>'
       + '</section>';
@@ -738,10 +883,11 @@
 
     /* 수명 등급 */
     var ids = matchIds(t);
-    var gp = ids.length ? ideLifePct({ match: ids }) : l.pool.survPct;
+    var mpR = predictPct(t, state.channel);
+    var gp = mpR != null ? mpR : (ids.length ? gramAvgPct(ids) : l.pool.survPct);
     var gc = gp >= 35 ? "hi" : (gp >= l.pool.survPct ? "mid" : "lo");
     var grade = lifeGrade(gp);
-    F(700, 21, SANS); ctx.fillStyle = MUTED; ctx.fillText("1주 수명 예상 — 이 제목에 걸린 문법들의 실제 1주 생존율 평균", X, y); y += 112;
+    F(700, 21, SANS); ctx.fillStyle = MUTED; ctx.fillText("1주 수명 예상 — 제목 문법·길이·올릴 곳(" + chLabel(state.channel) + ")을 수명 모델에 넣은 값", X, y); y += 112;
     F(700, 100, MONO); ctx.fillStyle = RED; ctx.fillText(gp + "%", X, y);
     var gw = ctx.measureText(gp + "%").width;
     ctx.fillStyle = gc === "hi" ? GREEN : (gc === "mid" ? INK : RED);
@@ -780,8 +926,8 @@
     var l60 = (l.length || [])[4];
     if (t.length >= 60 && l60) tips.push("길이 " + t.length + "자 — 60자 이상 제목은 1주 생존율 " + l60.survPct + "%(" + l60.n + "개 중 " + l60.kept + "개). 20~39자로 줄이세요.");
     if (ids.indexOf("q") >= 0 && qg) {
-      var noqR = ids.filter(function (id) { return id !== "q"; });
-      var gp2R = noqR.length ? ideLifePct({ match: noqR }) : null;
+      var noqTxt = t.replace(/[?？]/g, "").replace(/(을까|일까|할까)\s*$/, "").trim();
+      var gp2R = (noqTxt && noqTxt !== t) ? predictPct(noqTxt, state.channel) : null;
       tips.push("질문형은 " + qg.survPct + "%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "%로." + (gp2R != null && gp2R > gp ? " (질문형을 떼면 예상 " + gp + "% → " + gp2R + "%)" : ""));
     }
     if (!tips.length) tips.push("수명이 긴 문법은 최신·연도 " + (yg ? yg.survPct : "") + "% · 비교·차이 " + (cg ? cg.survPct : "") + "% · 가이드·정리 " + (gramSurv("guide") ? gramSurv("guide").survPct : "") + "% — 오늘 제목에 하나 더해 보세요.");
@@ -1047,44 +1193,77 @@
     copyText(text + ' ' + BASE + '/', '공유 문구와 주소를 복사했습니다 — 붙여넣기 하세요');
   }
 
+  /* ───────────────────────── 내 제목 유통기한 — 저장한 제목의 D-day 목록 · 만료 알림 (.ics) · 새 주 재계산 ───────────────────────── */
+  function savedExpiryInfo(s) {
+    var ch = s.ch || "portal";
+    var nowPct = predictPct(s.title, ch);
+    var pct = nowPct != null ? nowPct : s.pct;
+    var days = lifeDaysOf(pct);
+    if (days == null || !s.at) return { ch: ch, pct: pct, days: days, day: "", dLeft: null };
+    var expMs = s.at + days * 86400000;
+    var day = new Date(expMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    return { ch: ch, pct: pct, days: days, day: day, dLeft: Math.ceil((expMs - Date.now()) / 86400000) };
+  }
   function savedHTML() {
-    if (!state.saved.length) return '';
-    var snap = state.snap;
+    var snap = state.snap; var l = life();
+    var freshWeek = l && l.week_start ? l.week_start : "";
     var items = state.saved.map(function (s, i) {
+      var ei = savedExpiryInfo(s);
+      var badge = "";
+      if (ei.dLeft != null) badge = ei.dLeft > 0 ? "D-" + ei.dLeft : (ei.dLeft === 0 ? "D-DAY" : "만료 D+" + (-ei.dLeft));
+      var chg = "";
+      if (s.pct != null && ei.pct != null && Math.abs(s.pct - ei.pct) >= 0.05) chg = ' · <b class="sv-chg">저장할 때 ' + s.pct + '% → 지금 ' + ei.pct + '%</b>';
       var nowParts = [];
-      if (s.key === state.key) {
+      if (s.key === state.key && snap) {
         (s.gram || []).forEach(function (g) {
           var now = state.counts[g.id] || 0;
           if (s.week && snap.week_start && s.week !== snap.week_start) nowParts.push(g.label + ' ' + g.count + '→' + now + '개');
         });
       }
-      var isNew = s.key === state.key && s.week && snap.week_start && s.week !== snap.week_start;
-      var sp = ideLifePct({ match: matchIds(s.title) });
-      var spDays = lifeDaysOf(sp);
-      var expInfo = '';
-      if (spDays != null && s.at) {
-        var expMs = s.at + spDays * 86400000;
-        var expDay = new Date(expMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
-        var dLeft = Math.ceil((expMs - Date.now()) / 86400000);
-        expInfo = ' · 예상 수명 ' + spDays + '일 (저장일 기준 유통기한 ' + expDay + ' · ' + (dLeft >= 0 ? 'D-' + dLeft : '유통기한 지남 D+' + (-dLeft)) + ')';
-      }
-      return '<li><span class="sv-title">' + esc(s.title) + '</span>'
-        + '<span class="sv-meta">' + esc(s.catName || s.key) + ' · 저장 ' + esc(shortDate(new Date(s.at).toISOString())) + (s.week ? ' · ' + esc(s.week) + ' 문법' : '')
-        + expInfo
-        + (isNew ? ' · <b class="sv-new">새 측정 주</b>' : '') + '</span>'
+      var isNew = s.week && freshWeek && s.week !== freshWeek;
+      return '<li><span class="sv-d' + (ei.dLeft != null && ei.dLeft <= 0 ? ' over' : '') + '">' + esc(badge || "—") + '</span>'
+        + '<div class="sv-main"><span class="sv-title">' + esc(s.title) + '</span>'
+        + '<span class="sv-meta">유통기한 <b>' + esc(ei.day || "—") + '</b> · 수명 ' + ei.days + '일 · ' + esc(chLabel(ei.ch)) + ' · ' + esc(s.catName || s.key) + ' · 저장 ' + esc(shortDate(new Date(s.at).toISOString())) + (s.week ? ' · ' + esc(s.week) + ' 문법' : '')
+        + (isNew ? ' · <b class="sv-new">새 측정 주</b>' : '') + chg + '</span>'
         + (nowParts.length ? '<span class="sv-now">저장할 때 → 지금: ' + esc(nowParts.join(' · ')) + '</span>' : '')
+        + '</div>'
         + '<span class="sv-acts"><button type="button" data-act="copy-saved" data-i="' + i + '">복사</button>'
         + '<button type="button" data-act="del-saved" data-i="' + i + '">지우기</button></span></li>';
     }).join('');
-    var anyNew = state.saved.some(function (s) { return s.key === state.key && s.week && snap.week_start && s.week !== snap.week_start; });
-    return '<section class="saved' + (anyNew ? ' fresh' : '') + '" aria-label="저장한 제목 후보">'
-      + '<p class="kicker">저장한 제목 후보' + (anyNew ? ' — 새 측정 주 도착' : '') + '</p>'
-      + '<ul>' + items + '</ul></section>';
+    var anyNew = state.saved.some(function (s) { return s.week && freshWeek && s.week !== freshWeek; });
+    return '<section class="saved' + (anyNew || state.lifespanFresh ? ' fresh' : '') + '" id="saved" aria-label="내 제목 유통기한">'
+      + '<div class="saved-head"><p class="kicker">내 제목 유통기한 — 저장 <b>' + state.saved.length + '</b>개' + ((anyNew || state.lifespanFresh) ? ' · 새 측정 주 반영' : '') + '</p>'
+      + '<button type="button" class="rbtn" data-act="expiry-ics">만료 알림 캘린더 (.ics)</button></div>'
+      + (state.lifespanFresh ? '<p class="saved-fresh">새 측정 주 <b>' + esc(freshWeek) + '</b>이 열렸습니다' + (state.lifespanPrevWeek ? ' (지난번 ' + esc(state.lifespanPrevWeek) + ')' : '') + ' — 저장해 둔 제목의 1주 생존율과 유통기한을 다시 계산했습니다.</p>' : '')
+      + (state.saved.length ? '<ul>' + items + '</ul>'
+        : '<p class="saved-empty">아직 저장한 제목이 없습니다 — 위 제목 3안의 <b>제목 저장</b>을 누르면 여기에 유통기한 D-Day가 쌓이고, <b>만료 알림 캘린더(.ics)</b>로 유통기한 당일 아침 알림을 받을 수 있습니다.</p>')
+      + '<p class="saved-note">새 측정 주가 열리면 <code>/data/lifespan.json</code>을 다시 읽어(no-store) 마지막으로 본 측정 주(localStorage)와 비교하고, 저장한 제목의 생존율이 바뀌면 여기에서 다시 계산합니다 · 지금 반영된 측정 주 <b>' + esc(freshWeek || "—") + '</b></p>'
+      + '</section>';
+  }
+
+  /* 올릴 곳(출처 유형) 고르기 — 같은 제목도 올린 곳에 따라 유통기한이 달라진다 */
+  function channelHTML() {
+    var l = life(); if (!l || !l.byType) return "";
+    var rows = chChips();
+    if (!rows.length) return "";
+    var chips = rows.map(function (x) {
+      var on = x.id === state.channel;
+      return '<button type="button" class="ch-chip' + (on ? ' on' : '') + '" data-ch="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(CH_SHORT[x.id] || x.label) + ' <b>' + x.survPct + '%</b></button>';
+    }).join("");
+    var soc = chRow("social"), por = chRow("portal"), com = chDomainHint("community");
+    return '<div class="ch-row" id="chRow" role="group" aria-label="올릴 곳 — 어디에 올리나">'
+      + '<span class="ch-lead">올릴 곳</span>'
+      + '<div class="ch-chips">' + chips + '</div>'
+      + '<p class="ch-note">바꾸면 제목 3안의 유통기한 도장이 다시 찍힙니다'
+      + (soc && por ? ' — 유튜브·인스타 ' + soc.survPct + '% vs 포털·블로그 ' + por.survPct + '%' : '')
+      + (com && com.survPct === 0 ? ' · ' + esc(com.domain) + ' 0%(' + com.n + '개 중 0개)' : '') + '</p>'
+      + '</div>';
   }
 
   function ideasHTML() {
     var total = state.titles.length;
     var roman = ["가", "나", "다"];
+    var ch = state.channel || "portal";
     return state.ideas.map(function (it, i) {
       var lp = ideLifePct(it);
       var gram = it.match.map(function (id) {
@@ -1092,12 +1271,12 @@
         return '<span class="gchip">' + esc(g.label) + ' <b>' + c + '</b>개<span class="gp">' + pct(c, total) + '%</span></span>';
       }).join('');
       var ex = it.example;
-      var lifeChip = lp != null ? '<span class="life-chip" title="이 제목에 걸린 문법들의 1주 생존율 평균 — 다음 주에도 인용될 비율과 예상 수명(일)">1주 생존 <b>' + lp + '%</b> · 수명 <b>' + lifeDaysOf(lp) + '일</b><em>' + lifeGrade(lp) + '</em></span>' : '';
       return '<article class="idea" data-i="' + i + '">'
         + '<span class="idea-no" aria-hidden="true">' + roman[i] + '</span>'
         + '<h3 class="idea-title">' + esc(it.title) + '</h3>'
-        + '<p class="idea-gram">' + (it.sug ? '<span class="gchip sug-badge">사람 검색어 결합</span>' : '') + (ex ? '' : lifeChip) + '<span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
-        + (ex ? '<details class="idea-ex"><summary>' + lifeChip + '<span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote></details>' : '')
+        + '<div class="stamp-row">' + stampHTML(lp, { ch: ch }) + '</div>'
+        + '<p class="idea-gram">' + (it.sug ? '<span class="gchip sug-badge">사람 검색어 결합</span>' : '') + '<span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
+        + (ex ? '<details class="idea-ex"><summary><span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote></details>' : '')
         + '<div class="idea-acts">'
         + '<button type="button" data-act="copy" data-i="' + i + '">제목 복사</button>'
         + '<button type="button" data-act="ics" data-i="' + i + '">발행·수명 점검 (.ics)</button>'
@@ -1120,7 +1299,7 @@
       var tt = String(title || "").replace(/\s+/g, " ").trim();
       if (!tt || tt === t.trim()) return;
       if (out.some(function (x) { return x.title === tt; })) return;
-      var gp = ideLifePct({ match: matchIds(tt) });
+      var gp = predictPct(tt, state.channel);
       if (gp != null) out.push({ label: label, title: tt, pct: gp, note: note });
     }
     var base = raw;
@@ -1141,53 +1320,71 @@
     return out.slice(0, 3);
   }
 
-  /* 내 제목 수명 검사 — 입력한 제목이 쓰는 문법(7가지+숫자)과 그 문법들의 1주 생존율을 견주어 보여 준다 */
+  /* 내 제목 인용 영수증 — 입력한 제목이 쓰는 문법(7가지+숫자)·올릴 곳을 모델에 넣어
+     1주 생존율·예상 수명·유통기한을 계산하고, 올릴 곳별 유통기한을 나란히 보여 준다 */
   function checkOutHTML(t) {
     t = (t || "").trim();
     var l = life();
-    if (!t) return '<p class="co-hint">제목을 넣으면 이번 주 인용 제목 ' + state.titles.length + '개가 쓰는 문법과 ‘1주 생존율’(다음 주에도 인용될 비율), <b>예상 수명(일)</b>, 오늘 발행하면 <b>유통기한</b>을 견주어 보여 드립니다. (위 문법 칩이 이 제목에 걸린 문법입니다)</p>';
+    if (!t) return '<p class="co-hint">제목을 넣으면 <b>인용 영수증</b>이 찍힙니다 — 이번 주 인용 제목 ' + state.titles.length + '개가 쓰는 문법과 <b>올릴 곳</b>을 모델에 넣어 <b>1주 생존율</b>·<b>예상 수명(일)</b>·오늘 발행하면 <b>유통기한</b>을 계산하고, 올릴 곳별 유통기한을 나란히 보여 드립니다.</p>';
     var ids = matchIds(t);
     var total = state.titles.length;
     if (!ids.length) return '<p class="co-none">이 제목은 이번 주 인용 제목 ' + total + '개가 쓰는 문법(추천·TOP, 최신·연도, 비교·차이, 후기·실사용, 가이드·정리, 가격·무료, 질문형, 숫자) 어디에도 걸리지 않습니다.' + (l ? ' 추적한 제목의 1주 생존율은 ' + l.pool.survPct + '%(' + fmtN(l.pool.prev) + '개 중 ' + fmtN(l.pool.kept) + '개)입니다.' : '') + '</p>';
+    if (!l || !l.model || !l.pool || !l.byType) return '<p class="co-none">수명 모델을 불러오지 못했습니다 — 잠시 뒤 다시 시도해 주세요.</p>';
+    var ch = state.channel || "portal";
+    var cp = predictPct(t, ch);
+    var cr = chRow(ch);
+    var gc = cp >= 35 ? 'hi' : (cp >= l.pool.survPct ? 'mid' : 'lo');
     var chips = ids.map(function (id) {
       var c = state.counts[id] || 0;
       var g = gramSurv(id);
-      return '<span class="gchip">' + esc(GRAM_BY[id].label) + ' <b>' + c + '</b>개<span class="gp">' + pct(c, total) + '%</span>' + (g ? '<span class="gp gl-mini">생존 ' + g.survPct + '%</span>' : '') + '</span>';
+      return '<span class="gchip">' + esc(GRAM_BY[id].label) + ' <b>' + c + '</b>개<span class="gp">' + pct(c, total) + '%</span>' + (g && id !== 'num' ? '<span class="gp gl-mini">1주 생존 ' + g.survPct + '%</span>' : '') + '</span>';
     }).join('');
-    var out = '<p class="co-res"><b>이 제목이 쓴 문법</b> ' + chips + '<span class="co-of">이번 주 인용 제목 ' + total + '개 중</span></p>';
-    if (l && l.pool) {
-      var gp = ideLifePct({ match: ids });
-      var gc = gp >= 35 ? 'hi' : (gp >= l.pool.survPct ? 'mid' : 'lo');
-      out += '<p class="life-res"><span class="life-big">예상 수명 <b>' + lifeDaysOf(gp) + '일</b></span><span class="life-big">1주 생존 <b>' + gp + '%</b></span> <span class="life-grade lg-' + gc + '">' + lifeGrade(gp) + '</span>'
-        + '<span class="life-expiry">오늘(' + esc(shortDate(new Date(Date.now() + 9 * 3600 * 1000).toISOString())) + ') 발행하면 예상 <b>유통기한 ' + esc(expiryISO(gp)) + '</b></span>'
-        + '<span class="life-note">‘1주 생존율’ — 측정 주 ' + (l.weeks || []).length + '개 추적, 직전 주 제목 ' + fmtN(l.pool.prev) + '개 중 다음 주에도 인용된 ' + fmtN(l.pool.kept) + '개(' + l.pool.survPct + '%) · 최신 주 ' + l.latest.survPct + '% · 예상 수명 = 7 ÷ (1 − 1주 생존율)일(매주 생존율이 같다고 볼 때 기대값)</span></p>';
-      var tip = '';
-      var qg = ids.indexOf('q') >= 0 ? gramSurv('q') : null;
-      var yg = gramSurv('year'), cg = gramSurv('cmp'), gg = gramSurv('guide');
-      var l60 = (l.length || [])[4];
-      if (t.length >= 60 && l60) tip += '길이 ' + t.length + '자 — 60자 이상 제목은 1주 생존율 ' + l60.survPct + '%(' + l60.n + '개 중 ' + l60.kept + '개)로 가장 짧습니다. 20~39자로 줄여 보세요. ';
-      if (qg && qg.survPct <= 30) tip += '질문형은 ' + qg.survPct + '%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '%로 바꿔 보세요. ';
-      else if (ids.indexOf('year') < 0 && ids.indexOf('cmp') < 0 && ids.indexOf('guide') < 0) tip += '수명이 긴 문법은 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '% · 가이드·정리 ' + (gg ? gg.survPct : '') + '%입니다. ';
-      if (tip) out += '<p class="life-tip">' + esc(tip.trim()) + '</p>';
-      var gcRows = l.grammarCount || [];
-      var gcMine = ids.filter(function (id) { return id !== 'num'; }).length;
-      if (gcRows.length > 1) {
-        var gcLo = gcRows[0], gcHi = gcRows[gcRows.length - 1];
-        out += '<p class="life-tip life-gc">이 제목은 인용 문법 <b>' + gcMine + '개</b> 겹침 — 문법을 겹칠수록 오래 삽니다: 0개 ' + gcLo.survPct + '%(' + lifeDaysOf(gcLo.survPct) + '일) → 4개 이상 ' + gcHi.survPct + '%(' + lifeDaysOf(gcHi.survPct) + '일).</p>';
-      }
-      var noq = ids.filter(function (id) { return id !== 'q'; });
-      if (ids.indexOf('q') >= 0 && noq.length) {
-        var gp2 = ideLifePct({ match: noq });
-        if (gp2 != null && gp2 > gp) out += '<p class="life-tip life-sim">질문형을 떼면 1주 수명 예상 <b>' + gp + '% → ' + gp2 + '%</b> (+' + (Math.round((gp2 - gp) * 10) / 10) + '%p)</p>';
-      }
-      var rw = lifeRewrites(t);
-      if (rw.length) {
-        out += '<div class="life-rw"><p class="life-rw-t">수명 연장안 — 더 오래 사는 문법으로 고쳐 쓴 제목 (예상 1주 생존율 순)</p><ol>' + rw.map(function (x) {
-          return '<li><span class="rw-pct">' + x.pct + '% · ' + lifeDaysOf(x.pct) + '일</span><span class="rw-title">' + esc(x.title) + '</span><span class="rw-note">' + esc(x.label) + ' · ' + esc(x.note) + '</span><button type="button" class="rbtn" data-act="copy-text" data-text="' + esc(x.title) + '">복사</button></li>';
-        }).join('') + '</ol></div>';
-      }
-      out += '<div class="report-acts"><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">검사 결과 링크 복사</button><span class="report-note">검사서는 1080×1350 이미지 · 링크를 열면 같은 제목의 수명 검사가 바로 열립니다</span></div>';
+    var todayK = shortDate(new Date(Date.now() + 9 * 3600 * 1000).toISOString());
+    var out = '<div class="receipt" aria-label="AI 인용 영수증">'
+      + '<p class="rc-h"><b>AI 인용 영수증</b><span>측정 주 ' + esc(l.week_start) + ' · 직전 주 제목 ' + fmtN(l.pool.prev) + '개 추적 · 출처: GenRank.com</span></p>'
+      + '<dl class="rc-rows">'
+      + '<div><dt>제목</dt><dd class="rc-title">“' + esc(t) + '”</dd></div>'
+      + '<div><dt>올릴 곳</dt><dd><b>' + esc(cr ? cr.label : chLabel(ch)) + '</b> <span class="rc-dim">' + (cr ? cr.survPct + '%(' + fmtN(cr.n) + '개 중 ' + fmtN(cr.kept) + '개 · ' + lifeDaysOf(cr.survPct) + '일)' : '') + '</span></dd></div>'
+      + '<div><dt>걸린 문법</dt><dd class="rc-chips">' + chips + '</dd></div>'
+      + '<div><dt>1주 생존</dt><dd><b class="rc-big">' + cp + '%</b> <span class="life-grade lg-' + gc + '">' + lifeGrade(cp) + '</span> <span class="rc-dim">' + t.length + '자</span></dd></div>'
+      + '<div><dt>예상 수명</dt><dd><b class="rc-big">' + lifeDaysOf(cp) + '일</b></dd></div>'
+      + '<div class="rc-stamprow"><dt>유통기한</dt><dd>' + stampHTML(cp, { ch: ch, noSide: true }) + '</dd></div>'
+      + '</dl>'
+      + '<div class="rc-alts"><p class="rc-alts-h">같은 제목, 올릴 곳만 바꾸면 —</p><ul>'
+      + chChips().map(function (x) {
+          var p2 = predictPct(t, x.id);
+          var w = Math.max(4, Math.round(Math.min(p2, 100)));
+          return '<li class="' + (x.id === ch ? 'on' : '') + '"><button type="button" data-ch="' + esc(x.id) + '">' + esc(CH_SHORT[x.id] || x.label) + '</button><i style="width:' + w + '%"></i><b>' + lifeDaysOf(p2) + '일</b><span>' + p2 + '%</span></li>';
+        }).join('')
+      + '</ul><p class="rc-alts-n">오늘(' + esc(todayK) + ') 발행 기준 · 올릴 곳 이름을 누르면 그 기준으로 다시 계산합니다</p></div>'
+      + '<p class="life-note">‘1주 생존율’ = 다음 주에도 인용될 확률 — 측정 주 ' + (l.weeks || []).length + '개 · 직전 주 제목 ' + fmtN(l.pool.prev) + '개 중 ' + fmtN(l.pool.kept) + '개(' + l.pool.survPct + '%)가 생존. 예상 수명 = 7 ÷ (1 − 1주 생존율)일(기하분포 근사) · 예측 모델: 로지스틱 회귀(문법 7 + 숫자 + 길이 구간 + 올릴 곳 8종, n=' + fmtN(l.model.n) + ' · 전체 AUC ' + l.model.auc + ' · 최신 주 홀드아웃 AUC ' + l.model.holdout.auc + ')</p>'
+      + '</div>';
+    var qg = ids.indexOf('q') >= 0 ? gramSurv('q') : null;
+    var yg = gramSurv('year'), cg = gramSurv('cmp'), gg = gramSurv('guide');
+    var l60 = (l.length || [])[4];
+    var tip = '';
+    if (t.length >= 60 && l60) tip += '길이 ' + t.length + '자 — 60자 이상 제목은 1주 생존율 ' + l60.survPct + '%(' + l60.n + '개 중 ' + l60.kept + '개)로 가장 짧습니다. 20~39자로 줄여 보세요. ';
+    if (qg && qg.survPct <= 30) tip += '질문형은 ' + qg.survPct + '%로 가장 빨리 사라집니다 — ‘~할까?’를 빼고 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '%로 바꿔 보세요. ';
+    else if (ids.indexOf('year') < 0 && ids.indexOf('cmp') < 0 && ids.indexOf('guide') < 0) tip += '수명이 긴 문법은 최신·연도 ' + (yg ? yg.survPct : '') + '% · 비교·차이 ' + (cg ? cg.survPct : '') + '% · 가이드·정리 ' + (gg ? gg.survPct : '') + '%입니다. ';
+    if (tip) out += '<p class="life-tip">' + esc(tip.trim()) + '</p>';
+    var gcRows = l.grammarCount || [];
+    var gcMine = ids.filter(function (id) { return id !== 'num'; }).length;
+    if (gcRows.length > 1) {
+      var gcLo = gcRows[0], gcHi = gcRows[gcRows.length - 1];
+      out += '<p class="life-tip life-gc">이 제목은 인용 문법 <b>' + gcMine + '개</b> 겹침 — 문법을 겹칠수록 오래 삽니다: 0개 ' + gcLo.survPct + '%(' + lifeDaysOf(gcLo.survPct) + '일) → 4개 이상 ' + gcHi.survPct + '%(' + lifeDaysOf(gcHi.survPct) + '일).</p>';
     }
+    if (ids.indexOf('q') >= 0) {
+      var noQt = t.replace(/[?？]/g, '').replace(/(을까|일까|할까)\s*$/, '').trim();
+      var gp2 = (noQt && noQt !== t) ? predictPct(noQt, ch) : null;
+      if (gp2 != null && gp2 > cp) out += '<p class="life-tip life-sim">질문형을 떼면 1주 수명 예상 <b>' + cp + '% → ' + gp2 + '%</b> (+' + (Math.round((gp2 - cp) * 10) / 10) + '%p)</p>';
+    }
+    var rw = lifeRewrites(t);
+    if (rw.length) {
+      out += '<div class="life-rw"><p class="life-rw-t">수명 연장안 — 더 오래 사는 문법으로 고쳐 쓴 제목 (예상 1주 생존율 순)</p><ol>' + rw.map(function (x) {
+        return '<li><span class="rw-pct">' + x.pct + '% · ' + lifeDaysOf(x.pct) + '일</span><span class="rw-title">' + esc(x.title) + '</span><span class="rw-note">' + esc(x.label) + ' · ' + esc(x.note) + '</span><button type="button" class="rbtn" data-act="copy-text" data-text="' + esc(x.title) + '">복사</button></li>';
+      }).join('') + '</ol></div>';
+    }
+    out += '<div class="report-acts"><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">검사 결과 링크 복사</button><span class="report-note">검사서는 1080×1350 이미지 · 링크를 열면 같은 제목의 수명 검사가 바로 열립니다</span></div>';
     return out;
   }
 
@@ -1195,18 +1392,19 @@
     var l = life();
     return '<section class="lab" id="lab">'
       + '<p class="kicker">01 — 내 제목 짓기 <span class="kicker-src">' + esc(state.snap && state.snap.name ? state.snap.name : '') + ' · 측정 주 ' + esc(state.snap && state.snap.week_start ? state.snap.week_start : '') + '</span></p>'
-      + '<h2 class="sec-title">주제어를 넣으면, 1주 수명이 긴 인용 제목 문법으로 <em class="accent">제목 3안</em></h2>'
+      + '<h2 class="sec-title">주제어 넣으면 <em class="accent">유통기한 도장</em> 찍은 제목 3안</h2>'
       + '<div class="kw-row"><label for="kw">내 글 주제어</label>'
       + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="예: 소개팅 앱">'
       + '<button type="button" class="btn-line" data-act="reroll">다른 3안</button></div>'
       + '<div id="sug" class="sug" aria-live="polite">' + sugHTML() + '</div>'
+      + channelHTML()
       + '<div id="ideas" class="ideas">' + ideasHTML() + '</div>'
-      + '<p class="lab-note">제목 3안은 아래 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. <b>1주 생존율</b>은 이 제목에 걸린 문법들의 실제 1주 생존율(측정 주 4개 · 직전 주 제목 ' + (l ? fmtN(l.pool.prev) : '—') + '개 추적) 평균이고, 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 GenRank.com 응답에서 계산한 값입니다. 위 <b>사람 검색어</b>는 네이버 자동완성의 실제 검색어(GenRank 데이터가 아닌 다른 데이터)입니다.</p>'
-      + '<div class="checker"><label for="myTitle">내 제목 수명 예측 — 1주 생존율 · 예상 수명 · 오늘 발행하면 유통기한</label>'
-      + '<input id="myTitle" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요 — 예상 수명과 유통기한" value="' + esc(state.myTitle || '') + '">'
+      + '<p class="lab-note">제목 3안은 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. <b>유통기한 도장</b>은 제목의 문법·길이와 고른 <b>올릴 곳</b>을 수명 모델(측정 주 ' + (l && l.weeks ? l.weeks.length : '—') + '개 · 직전 주 제목 ' + (l ? fmtN(l.pool.prev) : '—') + '개로 적합)에 넣어 오늘 발행 기준 예상 수명과 유통기한을 계산한 값입니다. 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 GenRank.com 응답에서 계산했고, 아래 <b>사람 검색어</b>는 네이버 자동완성의 실제 검색어(GenRank 데이터가 아닌 다른 데이터)입니다.</p>'
+      + '<div class="checker"><label for="myTitle">내 제목 인용 영수증 — 제목을 넣으면 유통기한이 찍힙니다</label>'
+      + '<input id="myTitle" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요 — 인용 영수증이 찍힙니다" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'
       + '<canvas id="reportCanvas" width="1080" height="1350" hidden aria-hidden="true"></canvas>'
-      + '<p class="revisit-line">이 제목을 <b>저장</b>해 두면, ' + esc(nextMeasureText()) + ' 새 측정 주가 나왔을 때 문법 생존율이 바뀌었는지 이 화면에서 보여 드립니다. 매주 일요일 09:00 KST 알림 — <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a></p>'
+      + '<p class="revisit-line">제목을 <b>저장</b>해 두면 위 <b>내 제목 유통기한</b>에 D-Day가 쌓이고, ' + esc(nextMeasureText()) + ' 새 측정 주가 열리면 자동으로 다시 계산합니다. 만료일 알림은 <a href="#saved">만료 알림 캘린더(.ics)</a>로 · 매주 일요일 09:00 KST <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a></p>'
       + '</section>';
   }
 
@@ -1351,9 +1549,19 @@
 
   document.addEventListener("click", function (ev) {
     var t = ev.target;
-    var el = t.closest ? t.closest("[data-act],[data-cat],[data-q],[data-filter],[data-kw]") : null;
+    var el = t.closest ? t.closest("[data-act],[data-cat],[data-q],[data-filter],[data-kw],[data-ch]") : null;
     if (!el) return;
 
+    if (el.hasAttribute("data-ch")) {
+      var chh = el.getAttribute("data-ch") || "";
+      if (chh && chh !== state.channel) {
+        state.channel = chh;
+        try { localStorage.setItem(CH_KEY, chh); } catch (e) { /* 무시 */ }
+        state.ideas = buildIdeas(); render();
+        toast(chLabel(chh) + " 기준으로 유통기한 도장을 다시 찍었습니다");
+      }
+      return;
+    }
     if (el.hasAttribute("data-kw")) {
       var kk = el.getAttribute("data-kw") || "";
       state.kw = kk; state.round = 0;
@@ -1388,11 +1596,13 @@
       if (isSaved(it.title)) { state.saved = state.saved.filter(function (s) { return s.title !== it.title; }); toast("저장을 풀었습니다"); }
       else {
         state.saved.unshift({ title: it.title, key: state.key, catName: state.snap.name || state.key, week: state.snap.week_start || "",
-          gram: it.match.map(function (id) { return { id: id, label: GRAM_BY[id].label, count: state.counts[id] || 0 }; }), at: Date.now() });
-        toast("제목을 저장했습니다 — 다음 주에 문법 변화를 확인하세요");
+          gram: it.match.map(function (id) { return { id: id, label: GRAM_BY[id].label, count: state.counts[id] || 0 }; }), at: Date.now(),
+          ch: state.channel || "portal", pct: predictPct(it.title, state.channel) });
+        toast("제목을 저장했습니다 — ‘내 제목 유통기한’에 D-Day가 쌓입니다");
       }
       persistSaved(); render();
     }
+    else if (act === "expiry-ics") { icsExpiry(); }
     else if (act === "copy-saved") { if (state.saved[i]) copyText(state.saved[i].title); }
     else if (act === "del-saved") { state.saved.splice(i, 1); persistSaved(); render(); toast("지웠습니다"); }
     else if (act === "reroll") {
@@ -1467,6 +1677,7 @@
     refresh();
     refreshSources();
     refreshSuggest();
+    refreshLifespan();
     if (document.fonts && document.fonts.load) {
       try {
         document.fonts.load('700 80px "AIC Serif KR"').then(redrawCard, function () {});
