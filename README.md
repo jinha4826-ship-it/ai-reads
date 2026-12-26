@@ -358,7 +358,7 @@ function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + es
 | 가장 많이 인용된 제목 “스카이피플, 국내 최초 학교·직장 인증 소개팅 앱” | `citations.domains[domain=skypeople.me].urls[0]` `responses: 3` |
 | 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST | `/api/meta` → `latest.week_start`, `latest.completed_at` |
 
-## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-26 · 배포 `67681ccd` · 커밋 `433becb`)
+## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-26 · 배포 `67681ccd`)
 
 | 확인 항목 | 실측 결과 |
 |---|---|
