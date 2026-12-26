@@ -443,7 +443,8 @@
     var nm = nextMeasure();
     $("weekline").innerHTML = '출처: <b>GenRank.com</b> · 측정 주 <b>' + esc(week) + ' (일)</b>' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST'
       + ' · <span class="week-next">다음 새 측정 주 ' + esc(nm.iso) + '까지 D-' + nm.d + '</span>'
-      + ' · <a class="week-feed" href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 알림 구독</a>';
+      + ' · <a class="week-feed" href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 알림 구독</a>'
+      + ' · <a class="week-feed" href="https://github.com/jinha4826-ship-it/ai-reads/blob/main/.github/workflows/snapshot.yml" target="_blank" rel="noopener">매주 월요일 09:10 자동 갱신(snapshot.yml) ↗</a>';
     // 대표 카테고리 칩
     var reps = (BOOT && BOOT.reps) || [];
     var html = reps.map(function (r) {
@@ -529,6 +530,7 @@
     var live = state.sourcesSource === 'api' ? ' · 원본 API 응답(/api/sources)으로 방금 다시 계산' : '';
     var p = l.pool, lt = l.latest, tw = l.twoWeek || {}, th = l.threeWeek || {};
     var gram = {}; (l.grammar || []).forEach(function (x) { gram[x.id] = x; });
+    var bt = {}; (l.byType || []).forEach(function (x) { bt[x.id] = x; });
     var yr = gram.year || {}, cm = gram.cmp || {}, gd = gram.guide || {}, rv = gram.rev || {}, rc = gram.rec || {}, pr = gram.price || {}, qq = gram.q || {};
     var lens = l.length || [];
     var len20 = lens[1] || {}, len30 = lens[2] || {}, len40 = lens[3] || {}, len60 = lens[4] || {};
@@ -545,6 +547,8 @@
     raw.push('[수명 4b] 인용 문법 겹침 수별(숫자 제외 7가지 문법) — ' + (l.grammarCount || []).map(function (x) { return x.label + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%, ' + lifeDaysOf(x.survPct) + '일)'; }).join(' · '));
     raw.push('  예상 수명(일) = 7 / (1 - 1주 생존율) — 측정이 1주 단위라 매주 생존율이 같다고 볼 때의 기댓값(기하분포)이며, 관측 1주 생존율을 일 단위로 환산한 근사치');
     raw.push('[수명 5] 2주 생존(' + (l.weeks[1] || '') + '→' + (l.weeks[3] || '') + ') ' + (tw.kept || '') + '/' + (tw.prev || '') + ' (' + (tw.survPct || '') + '%) · 3주 연속 ' + (th.kept || '') + '/' + (th.prev || '') + ' (' + (th.survPct || '') + '%)');
+    raw.push('[수명 6] 출처 유형별(citations domains[].type) — ' + (l.byType || []).map(function (x) { return x.label + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
+    raw.push('  도메인(표본 20개 이상) — ' + (l.topDomains || []).map(function (x) { return x.domain + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
     raw.push('  재현: python3 scripts/fetch_history.py → scripts/lifespan.py → public/data/lifespan.json (원시 스냅샷: public/data/snapshots/*.json · history-*.json)');
     raw.push('[출처 1] 겹침 — 질문 ' + o.questions + ' · URL 합집합 ' + o.urls + ' · 1곳만 ' + o.single + ' (' + o.singlePct + '%) · 2곳 ' + (dist['2'] || 0) + ' · 3곳 ' + (dist['3'] || 0) + ' · 4곳 ' + (dist['4'] || 0) + ' · 5곳 이상 ' + o.fivePlus);
     raw.push('  API: GET /questions/{slug}/results?language=ko → data.responses[6].citations[].url (39개 질문)');
@@ -568,8 +572,13 @@
       + (function () { var gc = l.grammarCount || []; if (gc.length < 2) return ''; var g0 = gc[0], g2 = gc[2] || g0, g4 = gc[gc.length - 1];
           return '<li class="fp-item"><span class="fp-num">' + g4.survPct + '%</span><div><h3 class="fp-h">인용 문법을 4개 이상 겹친 제목은 ' + g4.survPct + '%가 살아남는다 — 0개는 ' + g0.survPct + '%</h3>'
             + '<p class="fp-p">제목에 걸린 인용 문법(숫자 제외 7가지) 개수별 1주 생존율: <b>0개 ' + g0.survPct + '%</b>(' + fmtN(g0.n) + '개 · ' + lifeDaysOf(g0.survPct) + '일) · 1개 ' + (gc[1] ? gc[1].survPct : '—') + '% · 2개 ' + g2.survPct + '% · 3개 ' + (gc[3] ? gc[3].survPct : '—') + '% · <b>4개 이상 ' + g4.survPct + '%</b>(' + fmtN(g4.n) + '개 · ' + lifeDaysOf(g4.survPct) + '일). 문법을 겹칠수록 오래 삽니다.</p></div></li>'; })()
+      + (function () { var soc = bt.social, por = bt.portal, med = bt.media, com = bt.community, dir = bt.directory; if (!soc || !por) return '';
+          var mid = [com, dir, bt.shopping, bt.public, bt.other].filter(function (x) { return x; }).map(function (x) { return x.label + ' ' + x.survPct + '%'; }).join(' · ');
+          var td = (l.topDomains || []).slice(0, 6).map(function (x) { return esc(x.domain) + ' ' + x.survPct + '% (' + x.n + '개 중 ' + x.kept + '개)'; }).join(' · ');
+          return '<li class="fp-item"><span class="fp-num">' + soc.survPct + '%</span><div><h3 class="fp-h">유튜브·인스타그램 제목은 ' + soc.n + '개 중 ' + soc.kept + '개만 다음 주에도 남는다 — 포털·블로그(' + por.survPct + '%)의 1/4</h3>'
+            + '<p class="fp-p">같은 인용 제목이라도 <b>올린 곳</b>에 따라 수명이 갈립니다. 출처 유형별 1주 생존율(풀링 ' + fmtN(p.prev) + '개): <b>유튜브·인스타그램 ' + soc.survPct + '%</b>(' + soc.n + '개 중 ' + soc.kept + '개) · ' + mid + ' · 포털·블로그 ' + por.survPct + '%(' + por.n + '개) · 언론 매체 ' + (med ? med.survPct : '—') + '%(' + (med ? med.n : '—') + '개). 도메인별: ' + td + '.</p></div></li>'; })()
       + '</ol>'
-      + '<p class="fp-rules"><b class="fp-rules-t">제목 수명 4법칙</b> ① 물음표를 붙이면 <b>' + (qq.survPct && yr.survPct ? (Math.round(yr.survPct / qq.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 질문형 ' + qq.survPct + '% vs 최신·연도 ' + yr.survPct + '% ② 60자를 넘기면 수명이 <b>1/3</b> — ' + len60.survPct + '% vs 20~29자 ' + len20.survPct + '% ③ 3개 이상 답변이 인용하면 <b>' + (r3.survPct && r1.survPct ? (Math.round(r3.survPct / r1.survPct * 10) / 10) : '—') + '배</b> 오래 산다 — ' + r3.survPct + '% vs 1개 ' + r1.survPct + '% ④ 인용 문법을 4개 이상 겹치면 <b>' + ((l.grammarCount && l.grammarCount[0] && l.grammarCount[l.grammarCount.length - 1]) ? (Math.round(l.grammarCount[l.grammarCount.length - 1].survPct / l.grammarCount[0].survPct * 10) / 10) : '—') + '배</b> 오래 산다 — 4개 이상 ' + ((l.grammarCount && l.grammarCount.length) ? l.grammarCount[l.grammarCount.length - 1].survPct : '—') + '% vs 0개 ' + ((l.grammarCount && l.grammarCount[0]) ? l.grammarCount[0].survPct : '—') + '%</p>'
+      + '<p class="fp-rules"><b class="fp-rules-t">제목 수명 5법칙</b> ① 물음표를 붙이면 <b>' + (qq.survPct && yr.survPct ? (Math.round(yr.survPct / qq.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 질문형 ' + qq.survPct + '% vs 최신·연도 ' + yr.survPct + '% ② 60자를 넘기면 수명이 <b>1/3</b> — ' + len60.survPct + '% vs 20~29자 ' + len20.survPct + '% ③ 3개 이상 답변이 인용하면 <b>' + (r3.survPct && r1.survPct ? (Math.round(r3.survPct / r1.survPct * 10) / 10) : '—') + '배</b> 오래 산다 — ' + r3.survPct + '% vs 1개 ' + r1.survPct + '% ④ 인용 문법을 4개 이상 겹치면 <b>' + ((l.grammarCount && l.grammarCount[0] && l.grammarCount[l.grammarCount.length - 1]) ? (Math.round(l.grammarCount[l.grammarCount.length - 1].survPct / l.grammarCount[0].survPct * 10) / 10) : '—') + '배</b> 오래 산다 — 4개 이상 ' + ((l.grammarCount && l.grammarCount.length) ? l.grammarCount[l.grammarCount.length - 1].survPct : '—') + '% vs 0개 ' + ((l.grammarCount && l.grammarCount[0]) ? l.grammarCount[0].survPct : '—') + '% ⑤ 유튜브·인스타그램 제목은 <b>' + (bt.social && bt.portal && bt.portal.survPct ? (Math.round(bt.portal.survPct / bt.social.survPct * 10) / 10) : '—') + '배</b> 빨리 죽는다 — 유튜브·인스타그램 ' + (bt.social ? bt.social.survPct : '—') + '% vs 포털·블로그 ' + (bt.portal ? bt.portal.survPct : '—') + '%</p>'
       + '<p class="fp-foot">함께 보기 — 같은 질문에 6개 AI가 인용한 글 <b>' + fmtN(o.urls) + '개</b> 중 ' + fmtN(o.single) + '개(' + o.singlePct + '%)는 단 한 AI만 인용 · 3주 내내 인용된 제목 ' + (th.kept || '') + '개(' + (th.survPct || '') + '%) · 구글 AI 개요 출처 없음 ' + (g ? g.missedPct : '—') + '% · 인용 상위 100개 출처 중 ' + (s.top100.types[0] ? s.top100.types[0].domains : 0) + '개가 ' + esc(s.top100.types[0] ? s.top100.types[0].ko : '') + '</p>'
       + '<details class="raw fp-raw"><summary>이번 주 1면 수치의 API 원시값 보기 (검증용)</summary><pre>' + esc(raw.join('\n')) + '</pre></details>'
       + '</section>';
@@ -1051,9 +1060,17 @@
       }
       var isNew = s.key === state.key && s.week && snap.week_start && s.week !== snap.week_start;
       var sp = ideLifePct({ match: matchIds(s.title) });
+      var spDays = lifeDaysOf(sp);
+      var expInfo = '';
+      if (spDays != null && s.at) {
+        var expMs = s.at + spDays * 86400000;
+        var expDay = new Date(expMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
+        var dLeft = Math.ceil((expMs - Date.now()) / 86400000);
+        expInfo = ' · 예상 수명 ' + spDays + '일 (저장일 기준 유통기한 ' + expDay + ' · ' + (dLeft >= 0 ? 'D-' + dLeft : '유통기한 지남 D+' + (-dLeft)) + ')';
+      }
       return '<li><span class="sv-title">' + esc(s.title) + '</span>'
         + '<span class="sv-meta">' + esc(s.catName || s.key) + ' · 저장 ' + esc(shortDate(new Date(s.at).toISOString())) + (s.week ? ' · ' + esc(s.week) + ' 문법' : '')
-        + (sp != null ? ' · 예상 수명 ' + lifeDaysOf(sp) + '일 (유통기한 ' + esc(expiryISO(sp)) + ')' : '')
+        + expInfo
         + (isNew ? ' · <b class="sv-new">새 측정 주</b>' : '') + '</span>'
         + (nowParts.length ? '<span class="sv-now">저장할 때 → 지금: ' + esc(nowParts.join(' · ')) + '</span>' : '')
         + '<span class="sv-acts"><button type="button" data-act="copy-saved" data-i="' + i + '">복사</button>'
@@ -1211,7 +1228,9 @@
     return '<section class="gram" id="gram">'
       + '<p class="kicker">06 — 이번 주 인용 제목의 문법과 1주 수명</p>'
       + '<h2 class="sec-title">인용 제목 ' + total + '개가 쓰는 문법과 1주 생존율 <span class="sec-sub">제목 하나가 여러 문법에 걸칠 수 있습니다 · 생존율은 같은 URL이 다음 주 인용 목록에도 있던 비율(측정 주 4개 추적) · 분모는 제목 있는 인용 페이지 ' + total + '개</span></h2>'
-      + '<ol class="gram-list">' + rows + '</ol>' + hallHTML() + '</section>';
+      + '<ol class="gram-list">' + rows + '</ol>'
+      + (function () { var L = life(); var bt2 = (L && L.byType) || []; if (bt2.length < 2) return ''; return '<p class="type-life"><b>어디에 올린 제목이 오래 사나 — 출처 유형별 1주 생존율</b> ' + bt2.slice().sort(function (a, b) { return b.survPct - a.survPct; }).map(function (x) { return esc(x.label) + ' <b>' + x.survPct + '%</b>(' + fmtN(x.n) + '개 중 ' + fmtN(x.kept) + '개 · ' + lifeDaysOf(x.survPct) + '일)'; }).join(' · ') + ' — citations domains[].type 기준 · 풀링 ' + fmtN((L.pool || {}).prev || 0) + '개 · 유튜브 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'youtube.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + ' · 인스타그램 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'instagram.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + ' · 네이버 카페 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'cafe.naver.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + ' · 네이버 블로그 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'blog.naver.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + '.</p>'; })()
+      + hallHTML() + '</section>';
   }
 
   /* 장수 제목 명예의 전당 — 3주 내내(2026-12-06·12-13·12-20) 인용된 제목 91개와 그 문법 프로필 */

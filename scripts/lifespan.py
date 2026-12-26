@@ -209,6 +209,25 @@ def main():
         s = surv_of([x for x in pool if cond(x["responses"])])
         resp_rows.append({"label": lab, **s, "lifeDays": life_days(s["survPct"])})
 
+    # ── 출처 유형별 1주 생존율 (citations domains[].type — 어디에 올린 제목이 오래 사는가) ──
+    TYPE_LABELS = [("portal", "포털·블로그"), ("social", "유튜브·인스타그램"), ("directory", "지도·앱스토어"),
+                   ("community", "커뮤니티·카페"), ("shopping", "쇼핑"), ("public", "공공기관"),
+                   ("media", "언론 매체"), ("other", "기업·기타"), ("reference", "참고 자료")]
+    type_rows = []
+    for tid, lab in TYPE_LABELS:
+        s = surv_of([x for x in pool if x["type"] == tid])
+        if s["n"]:
+            type_rows.append({"id": tid, "label": lab, **s, "lifeDays": life_days(s["survPct"])})
+    type_rows.sort(key=lambda r: -r["n"])
+    dom_stats = {}
+    for x in pool:
+        dd = dom_stats.setdefault(x["domain"], {"domain": x["domain"], "type": x["type"], "n": 0, "kept": 0})
+        dd["n"] += 1
+        dd["kept"] += 1 if x["kept"] else 0
+    top_domains = sorted([d for d in dom_stats.values() if d["n"] >= 20], key=lambda d: -d["n"])[:10]
+    for d in top_domains:
+        d["survPct"] = pct(d["kept"], d["n"])
+
     # ── 인용 문법을 몇 개 겹쳤는가 (숫자 제외 7가지 문법 기준) ──
     def pat_hits(title):
         return sum(1 for gid, _lab, rx in GRAMMAR_RX if gid != "num" and rx.search(title))
@@ -264,6 +283,8 @@ def main():
         "length": length_rows,
         "responses": resp_rows,
         "grammarCount": grammar_count_rows,
+        "byType": type_rows,
+        "topDomains": top_domains,
         "lifeDaysFormula": "예상 수명(일) = 7 / (1 - 1주 생존율). 측정이 1주 단위라 매주 생존율이 같다고 볼 때의 기댓값(기하분포)이며, 관측된 1주 생존율을 일 단위로 환산한 근사치입니다.",
         "byCat": by_cat,
         "method": "같은 URL이 직전 주 인용 목록에 있고 다음 주 인용 목록에도 있으면 생존. 대표 6개 카테고리 · citations domains[].urls[] title 있는 항목(상위 50개 도메인 기준).",
@@ -284,6 +305,10 @@ def main():
         print("  resp", r["label"], r["n"], r["kept"], r["survPct"], r["lifeDays"])
     for r in grammar_count_rows:
         print("  gcount", r["label"], r["n"], r["kept"], r["survPct"], r["lifeDays"])
+    for r in type_rows:
+        print("  type", r["id"], r["label"], r["n"], r["kept"], r["survPct"])
+    for r in top_domains:
+        print("  domain", r["domain"], r["n"], r["kept"], r["survPct"])
     print("  lifeDays pool", life_days(pct(k_pool, n_pool)))
     print("  hall: 3주 연속", hall["n"], "/", hall["of"], f'{hall["pct"]}%', "· 문법",
           [(g["label"], g["pct"], g["basePct"]) for g in surv_profile])
