@@ -44,7 +44,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 |---|---|
 | ![인용 영수증](docs/mobile-receipt.png) | ![내 제목 유통기한](docs/mobile-saved.png) |
 
-- **캡처 파일** (배포본 `https://ai-reads.pages.dev` Playwright 캡처, 2026-12-26 · 배포 `5494f423`): `docs/mobile-first.png`(750×1624 = 375×812 @2x) · `docs/desktop-1280.png`(1280×720) · `docs/mobile-ideas.png`(01 내 제목 짓기 전체, 694×2142) · `docs/mobile-receipt.png`(인용 영수증, 694×2332) · `docs/mobile-saved.png`(내 제목 유통기한, 694×600) · `docs/mobile-question.png` · `docs/mobile-card.png`(1면 카드) · `docs/mobile-grammar.png` · `docs/desktop-front.png`(02 이번 주 1면, 1064×1361) · `docs/desktop-card.png` — 같은 캡처를 <https://ai-reads.pages.dev/design/> 에 색·글꼴·여백·`responsive.css` 원문과 함께 게시합니다.
+- **캡처 파일** (배포본 `https://ai-reads.pages.dev` Playwright 캡처, 2026-12-26 · 배포 `67681ccd`): `docs/mobile-first.png`(750×1624 = 375×812 @2x) · `docs/desktop-1280.png`(1280×720) · `docs/mobile-ideas.png`(01 내 제목 짓기 전체, 694×2142) · `docs/mobile-receipt.png`(인용 영수증, 694×2332) · `docs/mobile-saved.png`(내 제목 유통기한, 694×600) · `docs/mobile-question.png` · `docs/mobile-card.png`(1면 카드) · `docs/mobile-grammar.png` · `docs/desktop-front.png`(02 이번 주 1면, 1064×1361) · `docs/desktop-card.png` — 같은 캡처를 <https://ai-reads.pages.dev/design/> 에 색·글꼴·여백·`responsive.css` 원문과 함께 게시합니다.
 - **색 (CSS 변수 실제 값, `public/styles.css:10–22` `:root`)**:`--paper #f6f1e6`(종이) · `--ink #17150f`(잉크) · `--muted #6b6355` · `--rule #d8cfbc` · `--rule-2 #b9ad94` · `--red #c8412b`(주홍) · `--green #1f4d3f` — 보라·파랑 그라데이션, 이모지 아이콘, 색 띠 카드, 빛나는 유리 상자 없음.
 - **글꼴 (CSS 변수 실제 값, `public/styles.css:19–21`)**:`--serif: "AIC Serif KR"`(Noto Serif CJK KR 한국어 서브셋 자체 호스팅 `public/fonts/serif-ko.woff` 2.4MB, SIL OFL 1.1) → Noto Serif KR → AppleMyungjo → Batang — 이름판·섹션 제목·제목 3안·통계 숫자·1면 카드 헤드라인 · `--sans: Pretendard → Apple SD Gothic Neo → Noto Sans KR` 본문 15.5px·행간 1.62 · `--mono: IBM Plex Mono → ui-monospace → Menlo` 측정 주·개수·태그 10.5~12px.
 - **여백·배치 (실제 값)**: 쪽 여백 `padding: 0 14px 40px`(≤480px) / `0 28px 56px`(≥900px) · 본문 폭 1120px · 섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px `#d8cfbc` · 모서리 반경 0·그림자 없음 · 제목 3안 30px 들여쓰기(≤480px)·36px(≥900px) + ‘가·나·다’ 22px 원형 번호 + 주홍 밑줄 36×2px · 이름판 34px(375px)/58px(900px↑)/66px(1180px↑) · 제목 3안 18.5px(375px)/24px(900px↑) · 375px: 제목 3안 세로 1열, 통계 2×2 · 900px↑: **제목 3안 3열**(column-gap 26px, 337.3px×3), 문법 2열, 인용 제목 2열, 1면 발견 3열(7번째 교차표는 3열 전체 폭 `.fp-wide`) · 1면 카드 캔버스 1080×1350(4:5), PNG 210,679B · 수명 검사서 PNG 287,021B.
@@ -209,7 +209,7 @@ function refreshLifespan() {
 /* ≤360px 이름판 30px · ≥1180px 이름판 66px · ≤899px 1면 발견·1면 카드 1열 */
 ```
 
-실측(배포본 Playwright · 2026-12-26 · 배포 `5494f423`): 375×812 `scrollWidth = 375` · `#kw` top **239–278** · `#sug` **278–334** · `.ch-row` **335–389** · 제목 3안 **394–810** · 도장 `.stamp-row` **429–458** · 버튼 4개 bottom **527 / 665 / 804 ≤ 812**(`#ideas` 394–810) · 1280×720 `scrollWidth = 1280` · 제목 3안 3열(`337.328px × 3`) 버튼 한 줄(높이 23px, bottom **657 / 657 / 686 ≤ 720**) · 콘솔 오류 0. 캡처 `docs/mobile-first.png`·`docs/mobile-ideas.png`·`docs/mobile-receipt.png`·`docs/mobile-saved.png`·`docs/desktop-1280.png`·`docs/desktop-front.png`.
+실측(배포본 Playwright · 2026-12-26 · 배포 `67681ccd`): 375×812 `scrollWidth = 375` · `#kw` top **239–278** · `#sug` **278–334** · `.ch-row` **335–389** · 제목 3안 **394–810** · 도장 `.stamp-row` **429–458** · 버튼 4개 bottom **527 / 665 / 804 ≤ 812**(`#ideas` 394–810) · 1280×720 `scrollWidth = 1280` · 제목 3안 3열(`337.328px × 3`) 버튼 한 줄(높이 23px, bottom **657 / 657 / 686 ≤ 720**) · 콘솔 오류 0. 캡처 `docs/mobile-first.png`·`docs/mobile-ideas.png`·`docs/mobile-receipt.png`·`docs/mobile-saved.png`·`docs/desktop-1280.png`·`docs/desktop-front.png`.
 
 ## ④ 질문별 개별 페이지 — 실제로 열리는 HTTP 200 실측 (2026-12-26, `curl`)
 
@@ -358,7 +358,7 @@ function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + es
 | 가장 많이 인용된 제목 “스카이피플, 국내 최초 학교·직장 인증 소개팅 앱” | `citations.domains[domain=skypeople.me].urls[0]` `responses: 3` |
 | 측정 주 2026-12-20 (일) · 완료 12.20 01:32 KST | `/api/meta` → `latest.week_start`, `latest.completed_at` |
 
-## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-26 · 배포 `5494f423` · 커밋 `a7de8d3`)
+## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-26 · 배포 `67681ccd` · 커밋 `433becb`)
 
 | 확인 항목 | 실측 결과 |
 |---|---|
