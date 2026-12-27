@@ -2,15 +2,15 @@
 """‘제목 수명’ 측정 — AI가 인용한 제목이 다음 주에도 남는 비율(1주 생존율)을 문법·길이·인용 답변 수로 계산한다.
 
 입력(모두 GenRank.com API v2 실응답 스냅샷 — 수치를 지어내지 않는다)
-  public/data/snapshots/{key}.json            대표 6개 카테고리의 이번 주(2026-12-20)·직전 주(2026-12-13) citations
-  public/data/snapshots/history-{week}.json   같은 API 경로의 더 지난 주(2026-12-06, 2026-11-29) citations (fetch_history.py)
+  public/data/snapshots/{key}.json            대표 6개 카테고리의 이번 주·직전 주 citations
+  public/data/snapshots/history-{week}.json   같은 API 경로의 더 지난 주 citations (fetch_history.py)
 
-계산
+계산 — 측정 주 개수에 하드코딩 없이 모든 주를 자동으로 사용한다(5개·6개…로 늘어도 그대로 동작)
   한 제목(URL 기준)이 ‘직전 주 인용 목록’에 있고 ‘다음 주 인용 목록’에도 있으면 생존.
-  · 1주 생존율(풀링): 세 번의 주 경계(11-29→12-06, 12-06→12-13, 12-13→12-20)를 모두 합쳐
-      1,757개 제목 중 481개 생존 = 27.4%  → ‘AI가 인용한 제목 4개 중 3개는 다음 주에 사라진다’
-  · 문법별(제목 정규식, 한 제목이 여러 문법에 걸칠 수 있음) · 제목 길이 구간별 · 직전 주 인용 답변 수별
-  · 2주 생존(12-06→12-20): 510개 중 135개 26.5% · 3주 연속(12-06·12-13·12-20): 91개 17.8%
+  · 1주 생존율(풀링): 모든 주 경계(측정 주 N개면 N−1개 창)를 합쳐 계산
+  · 문법별(제목 정규식, 한 제목이 여러 문법에 걸칠 수 있음) · 제목 길이 구간별 · 직전 주 인용 답변 수별 · 출처 유형별
+  · 여러 주 생존: 2주 뒤(w→w+2) · 3주 연속 · 4주 연속 · 5주 연속 (가능한 모든 창을 풀링) · 장수 제목 명예의 전당(최근 3개 측정 주 연속)
+  · 사망 곡선(각 측정 주 코호트 추적) · 문법×올린 곳 교차표 · 수명 예측 모델(로지스틱 주효과)
 
 출력: public/data/lifespan.json
 실행: python3 scripts/lifespan.py
@@ -229,27 +229,59 @@ def main():
     n_lat = len(latest)
     k_lat = sum(1 for x in latest if x["kept"])
 
-    # ── 2주 생존: 12-06 → 12-20 (중간 주는 묻지 않음) · 3주 연속 생존자(명예의 전당) ──
-    two_prev = two_kept = 0
-    three_kept = 0
-    surv_rows = []   # 3주 내내(weeks[1]·weeks[2]·weeks[3]) 인용된 제목
-    band_rows = []   # weeks[1] 전체(비교 기준)
-    if len(weeks) >= 4:
-        w0, w1, w2, w3 = weeks[0], weeks[1], weeks[2], weeks[3]
+    # ── 여러 주 생존 — 측정 주가 늘어도 자동으로 모든 창(측정 주 쌍·연속 구간)을 쓴다 ──
+    def span_surv(step):
+        """w주 인용 제목이 step주 뒤(w+step)에도 인용된 비율 — 가능한 모든 창을 풀링."""
+        spans = []
+        for i in range(len(weeks) - step):
+            a, b = weeks[i], weeks[i + step]
+            pn = pk = 0
+            for key in keys:
+                pa = by_key_week[key].get(a, {})
+                cu = by_key_week[key].get(b, {})
+                pn += len(pa)
+                pk += sum(1 for url in pa if url in cu)
+            spans.append({"from": a, "to": b, "prev": pn, "kept": pk, "survPct": pct(pk, pn)})
+        n = sum(x["prev"] for x in spans)
+        k = sum(x["kept"] for x in spans)
+        return {"prev": n, "kept": k, "survPct": pct(k, n), "lifeDays": life_days(pct(k, n)), "spans": spans}
+
+    def consec_surv(nweeks):
+        """nweeks주 연속(w·w+1·…·w+nweeks-1) 모두 인용된 비율 — 가능한 모든 창을 풀링."""
+        spans = []
+        for i in range(len(weeks) - nweeks + 1):
+            ws = weeks[i:i + nweeks]
+            pn = pk = 0
+            for key in keys:
+                base = by_key_week[key].get(ws[0], {})
+                pn += len(base)
+                for url in base:
+                    if all(url in by_key_week[key].get(w, {}) for w in ws[1:]):
+                        pk += 1
+            spans.append({"weeks": ws, "from": ws[0], "to": ws[-1], "prev": pn, "kept": pk, "survPct": pct(pk, pn)})
+        n = sum(x["prev"] for x in spans)
+        k = sum(x["kept"] for x in spans)
+        return {"prev": n, "kept": k, "survPct": pct(k, n), "lifeDays": life_days(pct(k, n)), "spans": spans}
+
+    twoWeek = span_surv(2)          # 2주 뒤에도 인용 (중간 주는 묻지 않음) — 창(3개 등)을 모두 풀링
+    threeWeek = consec_surv(3)      # 3주 연속 인용 — 모든 창을 풀링
+    fourWeek = consec_surv(4) if len(weeks) >= 4 else None
+    fiveWeek = consec_surv(5) if len(weeks) >= 5 else None
+
+    # ── 장수 제목 명예의 전당: 가장 최근 3개 측정 주(weeks[-3]·weeks[-2]·weeks[-1]) 내내 인용된 제목 ──
+    hall_weeks = weeks[-3:] if len(weeks) >= 3 else weeks[:]
+    surv_rows = []   # hall_weeks 세 주 내내 인용된 제목
+    band_rows = []   # hall_weeks[0] 전체(비교 기준)
+    if len(hall_weeks) == 3:
+        hw0, hw1, hw2 = hall_weeks
         for key in keys:
-            a = by_key_week[key].get(w1, {})
-            c = by_key_week[key].get(w3, {})
-            b = by_key_week[key].get(w2, {})
+            a = by_key_week[key].get(hw0, {})
             for url, meta in a.items():
-                two_prev += 1
                 band_rows.append(meta)
-                if url in c:
-                    two_kept += 1
-                    if url in b:
-                        three_kept += 1
-                        surv_rows.append({"title": meta["title"], "domain": meta["domain"], "type": meta["type"],
-                                          "responses": meta["responses"], "key": key,
-                                          "cat": (snaps.get(key) or {}).get("name") or key, "url": url})
+                if url in by_key_week[key].get(hw1, {}) and url in by_key_week[key].get(hw2, {}):
+                    surv_rows.append({"title": meta["title"], "domain": meta["domain"], "type": meta["type"],
+                                      "responses": meta["responses"], "key": key,
+                                      "cat": (snaps.get(key) or {}).get("name") or key, "url": url})
 
     def surv_of(items):
         n = len(items)
@@ -261,13 +293,14 @@ def main():
         pooled = surv_of([x for x in pool if rx.search(x["title"])])
         lat = surv_of([x for x in latest if rx.search(x["title"])])
         two = None
-        if len(weeks) >= 4:
-            w1, w3 = weeks[1], weeks[3]
-            pt = []
+        pt = []
+        for i in range(len(weeks) - 2):
+            a_w, c_w = weeks[i], weeks[i + 2]
             for key in keys:
-                a = by_key_week[key].get(w1, {})
-                c = by_key_week[key].get(w3, {})
-                pt += [{"kept": url in c} for url, m in a.items() if rx.search(m["title"])]
+                a_snap = by_key_week[key].get(a_w, {})
+                c_snap = by_key_week[key].get(c_w, {})
+                pt += [{"kept": url in c_snap} for url, m in a_snap.items() if rx.search(m["title"])]
+        if pt:
             two = surv_of(pt)
         grammar_rows.append({"id": gid, "label": lab, "rx": rx.pattern,
                              "n": pooled["n"], "kept": pooled["kept"], "survPct": pooled["survPct"],
@@ -334,7 +367,7 @@ def main():
         "cohort": sorted(curves, key=lambda c: -len(c["points"]))[0],
         "cohorts": curves,
         "conditional": cond,
-        "note": "각 측정 주에 인용된 제목(URL)을 출발점으로 삼아 그 뒤 측정 주에 같은 URL이 남아 있는지 셌습니다. conditional[k]는 k주를 넘긴 제목이 그다음 주에도 남은 비율입니다.",
+        "note": "각 측정 주에 인용된 제목(URL)을 출발점으로 삼아 그 뒤 측정 주에 같은 URL이 남아 있는지 셌습니다. conditional[step-1]은 step주차에 남아 있던 제목이 그다음 주에도 남은 비율(가능한 코호트 풀링)입니다.",
     }
 
     # ── 문법 × 올린 곳(출처 유형) 교차표: 같은 문법도 올린 곳에서 수명이 갈리는지 ──
@@ -427,7 +460,8 @@ def main():
     surv_rows.sort(key=lambda r: (-r["responses"], r["title"]))
     hall = {
         "n": len(surv_rows), "of": len(band_rows), "pct": pct(len(surv_rows), len(band_rows)) if band_rows else 0.0,
-        "from": weeks[1] if len(weeks) >= 4 else None, "to": weeks[-1],
+        "from": hall_weeks[0] if len(hall_weeks) == 3 else None, "to": hall_weeks[-1] if hall_weeks else None,
+        "weeks": hall_weeks,
         "grammar": surv_profile,
         "top": [{"title": r["title"], "domain": r["domain"], "responses": r["responses"], "cat": r["cat"]} for r in surv_rows[:12]],
     }
@@ -455,8 +489,10 @@ def main():
         "latest": {"prev": n_lat, "kept": k_lat, "survPct": pct(k_lat, n_lat),
                    "dropped": n_lat - k_lat, "droppedPct": pct(n_lat - k_lat, n_lat),
                    "lifeDays": life_days(pct(k_lat, n_lat))},
-        "twoWeek": {"prev": two_prev, "kept": two_kept, "survPct": pct(two_kept, two_prev)},
-        "threeWeek": {"prev": two_prev, "kept": three_kept, "survPct": pct(three_kept, two_prev)},
+        "twoWeek": twoWeek,
+        "threeWeek": threeWeek,
+        "fourWeek": fourWeek,
+        "fiveWeek": fiveWeek,
         "hall": hall,
         "grammar": grammar_rows,
         "length": length_rows,
@@ -476,7 +512,10 @@ def main():
     print("wrote", os.path.relpath(OUT, ROOT), os.path.getsize(OUT), "bytes")
     print("weeks", weeks, "windows", windows)
     print("pool", out["pool"], "latest", out["latest"])
-    print("twoWeek", out["twoWeek"], "threeWeek", out["threeWeek"])
+    print("twoWeek(2주 뒤)", twoWeek["kept"], "/", twoWeek["prev"], f'{twoWeek["survPct"]}%',
+          "threeWeek(3주 연속 pooled)", threeWeek["kept"], "/", threeWeek["prev"], f'{threeWeek["survPct"]}%',
+          "fourWeek", (fourWeek["kept"], fourWeek["prev"], fourWeek["survPct"]) if fourWeek else None,
+          "fiveWeek", (fiveWeek["kept"], fiveWeek["prev"], fiveWeek["survPct"]) if fiveWeek else None)
     for r in grammar_rows:
         print("  %-8s pooled %4d → %4d (%5.1f%%) | latest %4d → %4d (%5.1f%%) | 2wk %5.1f%%" % (
             r["label"], r["n"], r["kept"], r["survPct"], r["latestN"], r["latestKept"], r["latestSurvPct"],

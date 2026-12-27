@@ -10,16 +10,16 @@ REFRESH-INTERVAL;VALUE=DURATION:PT12H
 X-PUBLISHED-TTL:PT12H
 BEGIN:VEVENT
 UID:weekly-title-lifespan@ai-reads.pages.dev
-DTSTAMP:20261226T012614Z
-DTSTART:20261227T000000Z
-DTEND:20261227T003000Z
+DTSTAMP:20261227T010242Z
+DTSTART:20270103T000000Z
+DTEND:20270103T003000Z
 RRULE:FREQ=WEEKLY;BYDAY=SU
 SUMMARY:이번 주 AI 인용 제목 · 제목 수명 갱신
 DESCRIPTION:GenRank.com 한국어 주간 지수가 일요일 00:00 KST에
   새 회차로 열립니다. 이번 주 AI가 인용한 글 제목이 
  바뀌면 ‘제목 수명’도 갱신됩니다 — 대표 6개 카테
- 고리 1주 생존율 27.4% (제목 1757개 중 481개 생존 · 최신 
- 주 29.5%) · 문법별 최신·연도 38.6% vs 질문형 24.9%. 저장
+ 고리 1주 생존율 28.2% (제목 2251개 중 635개 생존 · 최신 
+ 주 31.2%) · 문법별 최신·연도 41.3% vs 질문형 26.7%. 저장
  한 제목의 문법 생존율을 확인하세요: https://ai-reads.page
  s.dev/
 URL:https://ai-reads.pages.dev/

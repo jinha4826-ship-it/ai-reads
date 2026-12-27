@@ -64,7 +64,7 @@ def load(path):
 
 
 def compute():
-    snaps = [load(p) for p in sorted(glob.glob(os.path.join(SNAP, "*.json")))]
+    snaps = [d for d in (load(p) for p in sorted(glob.glob(os.path.join(SNAP, "*.json")))) if "key" in d]
     src = load(SOURCES)
     cur = src["current"]
     prev = src.get("prev")
