@@ -672,7 +672,7 @@
       raw.push('  조건부 생존 — ' + (l.deathCurve.conditional || []).map(function (c) { return c.step + '주차→다음 주 ' + c.kept + '/' + c.n + ' (' + c.pct + '%)'; }).join(' · '));
     }
     if (l.typeGrammar) raw.push('[수명 8] 문법 × 올린 곳 — ' + l.typeGrammar.map(function (x) { return x.typeLabel + '·' + x.label + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
-    if (l.model) raw.push('[수명 9] 수명 모델 — 로지스틱 주효과 n=' + l.model.n + ' AUC ' + l.model.auc + ' logloss ' + l.model.logloss + ' · 홀드아웃(' + l.model.holdout.window + ', n=' + l.model.holdout.n + ') AUC ' + l.model.holdout.auc + ' 예측 ' + l.model.holdout.predPct + '% vs 실제 ' + l.model.holdout.obsPct + '% · 계수 ' + JSON.stringify(l.model.coef));
+    if (l.model) raw.push('[수명 9] 수명 모델 — 로지스틱 주효과 n=' + l.model.n + ' AUC ' + l.model.auc + ' logloss ' + l.model.logloss + ' · 홀드아웃(' + l.model.holdout.window + ', n=' + l.model.holdout.n + ') AUC ' + l.model.holdout.auc + ' 예측 ' + l.model.holdout.predPct + '% vs 실제 ' + l.model.holdout.obsPct + '% · 5분위 보정 ' + (l.model.calibration || []).map(function (x) { return x.predPct + '→' + x.obsPct + '% (n=' + x.n + ')'; }).join(' / ') + ' · 계수 ' + JSON.stringify(l.model.coef));
     raw.push('  재현: python3 scripts/fetch_history.py → scripts/lifespan.py → public/data/lifespan.json (원시 스냅샷: public/data/snapshots/*.json · history-*.json)');
     raw.push('[출처 1] 겹침 — 질문 ' + o.questions + ' · URL 합집합 ' + o.urls + ' · 1곳만 ' + o.single + ' (' + o.singlePct + '%) · 2곳 ' + (dist['2'] || 0) + ' · 3곳 ' + (dist['3'] || 0) + ' · 4곳 ' + (dist['4'] || 0) + ' · 5곳 이상 ' + o.fivePlus);
     raw.push('  API: GET /questions/{slug}/results?language=ko → data.responses[6].citations[].url (39개 질문)');
@@ -693,6 +693,15 @@
           }).join('');
           return '<div class="death" aria-label="사망 곡선"><p class="death-h"><b class="death-t">사망 곡선</b>' + esc(co.from) + ' 인용 제목 ' + fmtN(co.n) + '개를 ' + (pts.length - 1) + '주 추적 — 첫 주에 ' + Math.round(100 - w1.pct) + '%가 사라지고, 1주를 넘긴 제목은 다음 주에도 ' + (cond1 ? cond1.pct + '%(' + fmtN(cond1.n) + '개 중 ' + fmtN(cond1.kept) + '개)' : '—') + '가 남았다</p>'
             + '<ol class="death-bars">' + bars + '</ol></div>';
+        })()
+      + (function () {
+          var m = l.model; if (!m || !m.holdout || !m.calibration || m.calibration.length < 5) return '';
+          var h = m.holdout, cal = m.calibration, lo = cal[0], hi = cal[cal.length - 1];
+          var ratio = (lo.obsPct && hi.obsPct) ? (Math.round(hi.obsPct / lo.obsPct * 10) / 10) : null;
+          return '<div class="forecast" aria-label="수명 모델 예보 검증"><p class="death-h"><b class="death-t">예보 검증</b>'
+            + '이 모델이 먼저 예측하고 나서 실제로 확인한 최신 측정 주(' + esc(h.window) + ') ' + fmtN(h.n) + '개 제목 — 예측 평균 <b>' + h.predPct + '%</b> vs 실제 <b>' + h.obsPct + '%</b> (홀드아웃 AUC ' + h.auc + '). '
+            + '전체 ' + fmtN(m.n) + '개를 예측 순서로 5분위로 나누면 예측 ' + cal.map(function (x) { return x.predPct; }).join(' / ') + '% → 실제 ' + cal.map(function (x) { return x.obsPct; }).join(' / ') + '%'
+            + (ratio ? ' — 모델이 ‘1주 뒤 사라질 제목’을 <b>' + ratio + '배</b> 차이(상위 5분위 ' + hi.obsPct + '% vs 하위 5분위 ' + lo.obsPct + '%)로 갈랐습니다' : '') + '.</p></div>';
         })()
       + '<ol class="fp-list">'
       + '<li class="fp-item"><span class="fp-num">' + yr.survPct + '%</span><div><h3 class="fp-h">최신·연도 제목은 ' + yr.survPct + '%가 살고, 질문형은 ' + qq.survPct + '%만 남는다</h3>'
@@ -1407,7 +1416,8 @@
       + '<input id="myTitle" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요 — 인용 영수증이 찍힙니다" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'
       + '<canvas id="reportCanvas" width="1080" height="1350" hidden aria-hidden="true"></canvas>'
-      + '<p class="revisit-line">제목을 <b>저장</b>해 두면 위 <b>내 제목 유통기한</b>에 D-Day가 쌓이고, ' + esc(nextMeasureText()) + ' 새 측정 주가 열리면 자동으로 다시 계산합니다. 만료일 알림은 <a href="#saved">만료 알림 캘린더(.ics)</a>로 · 매주 일요일 09:00 KST <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a></p>'
+      + '<p class="revisit-line">제목을 <b>저장</b>해 두면 위 <b>내 제목 유통기한</b>에 D-Day가 쌓이고, ' + esc(nextMeasureText()) + ' 새 측정 주가 열리면 자동으로 다시 계산합니다. 만료일 알림은 <a href="#saved">만료 알림 캘린더(.ics)</a>로 · 매주 일요일 09:00 KST <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a>'
+      + (l && l.index && l.index.length > 1 ? ' · 이번 호 제목 수명 지수 <b>' + l.index[l.index.length - 1].pct + '%</b>(지난 호 ' + l.index[l.index.length - 2].pct + '%)' : '') + '</p>'
       + '</section>';
   }
 

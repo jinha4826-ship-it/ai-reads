@@ -53,6 +53,19 @@
     </details>
   </div>
 
+  <div class="howto-wrap">
+    <details class="howto nethelp">
+      <summary>데이터가 늦거나 끊기면 — 화면이 이렇게 안내합니다 (실패해도 이번 주 스냅샷은 그대로 보입니다)</summary>
+      <ul>
+        <li><b>느린 응답</b> — 주제어·카테고리 데이터를 다시 읽는 동안 <b>1.2초</b>가 지나면 “불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다.”, <b>6초</b>가 지나면 “응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 2026-12-27).” 배너가 뜹니다.</li>
+        <li><b>API 오류·연결 끊김</b> — “실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 … KST · 오류 메시지).” 배너와 <b>다시 시도</b> 버튼이 나오고 화면은 이번 주 정적 스냅샷으로 계속 동작합니다. 스냅샷도 없으면 “이 카테고리의 데이터를 불러오지 못했습니다.” 화면과 <b>다시 시도</b> 버튼을 보여 줍니다.</li>
+        <li><b>빈 결과</b> — 이번 주 인용 제목이 없는 카테고리는 “이 카테고리는 이번 주(…) 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.” 안내와 GenRank.com 링크를 보여 주고, 최신 주에 인용이 없으면 “최신 주(…)에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다”를 덧붙입니다.</li>
+        <li><b>자동완성 실패</b> — 네이버 자동완성이 응답하지 않으면 사람 검색어 칸만 비우고 제목 3안·수명 검사는 그대로 동작합니다.</li>
+      </ul>
+      <p class="nethelp-src">코드: public/app.js 맨 앞 안정성 블록 refresh()·setNote()·emptyHTML()·staleNote() · 지연·오류·빈 결과 실측 캡처는 README ‘안정성’ 절.</p>
+    </details>
+  </div>
+
   <footer class="foot">
     <p class="foot-src">데이터 출처: <a href="https://www.genrank.com/ko-kr" target="_blank" rel="noopener">GenRank.com</a> 한국어 주간 지수 API v2 · <a href="https://www.genrank.com/api/v2/docs.md" target="_blank" rel="noopener">API 문서</a> · 측정 주 <span id="footWeek">2026-12-20</span></p>
     <p class="foot-note"><a href="/design/">디자인 사양</a> · 화면의 모든 수치는 GenRank API v2 응답(카테고리 인용 도메인·페이지 제목·질문별 인용·전체 출처)에서 계산했고 가공하지 않았습니다. 제목 3안은 인용된 제목의 문법을 조합한 ‘작명 예시’이며 실제 인용을 보장하지 않습니다. <a href="https://www.genrank.com/ko-kr/contest" target="_blank" rel="noopener">GenRank.com 공모전</a> 개발 트랙 출품작입니다.</p>
