@@ -456,3 +456,115 @@ section { margin: 0 0 30px; }
 .fp-item.fp-wide { grid-column: 1 / -1; }
 .fp-p2 { margin-top: 5px; }
 .sv-meta, .saved-empty, .saved-note, .ch-note, .rc-alts-n, .life-note, .co-hint, .co-none, .life-tip, .rc-h span { word-break: keep-all; }
+
+/* ───────── 뉴스급 발견 · 주간 제목 생사 확인(부고·장수) · 생존 확인서 링크 (2026-12-28 2차) ───────── */
+a.stamp-link { text-decoration: none; }
+a.stamp-link:hover { color: var(--red); }
+.bignews { margin: 0 0 14px; padding: 10px 12px 8px; border: 2px solid var(--ink); background: var(--paper-2); }
+.bn-k { margin: 0 0 4px; font-family: var(--mono); font-size: 10px; letter-spacing: .02em; color: var(--muted); }
+.bn-tag { display: inline-block; background: var(--red); color: var(--paper); font-family: var(--mono); font-size: 10.5px; letter-spacing: .06em; padding: 2px 7px 1px; margin-right: 7px; vertical-align: 1px; }
+.bn-line { margin: 0 0 4px; font-family: var(--serif); font-weight: 700; font-size: 27px; line-height: 1.22; letter-spacing: -0.03em; }
+.bn-line b { font-family: var(--mono); font-weight: 700; }
+.bn-zero { font-family: var(--mono); font-weight: 700; color: var(--red); font-size: 1.25em; }
+.bn-sub { margin: 0 0 4px; font-size: 13.5px; line-height: 1.6; color: #3a342a; }
+.bn-sub b { font-family: var(--serif); }
+.bn-sub a { color: var(--ink); font-weight: 600; }
+.bn-note { margin: 0; font-family: var(--mono); font-size: 9.5px; color: var(--muted); line-height: 1.5; }
+
+.obit { margin: 0 0 14px; padding: 8px 10px 6px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
+.obit-k { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #2c2820; }
+.obit-k b:not(.death-t) { font-family: var(--mono); color: var(--red); }
+.obit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 22px; }
+.obit-h { margin: 0 0 4px; font-family: var(--serif); font-weight: 700; font-size: 15.5px; letter-spacing: -0.01em; }
+.obit-died .obit-h { color: var(--red); }
+.obit-lived .obit-h { color: var(--green); }
+.obit-col ol { list-style: none; margin: 0; padding: 0; }
+.obit-col li { padding: 5px 0 4px; border-top: 1px solid var(--rule); }
+.obit-col li:first-child { border-top: 0; }
+.obit-col li > a { display: block; font-family: var(--serif); font-weight: 700; font-size: 14.5px; line-height: 1.4; letter-spacing: -0.01em; text-decoration: none; }
+.obit-col li > a:hover { text-decoration: underline; text-decoration-color: var(--red); }
+.obit-m { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 1px; line-height: 1.45; }
+.obit-m a { color: var(--ink); }
+.obit-surp, .obit-long { margin: 6px 0 0; padding-top: 5px; border-top: 1px dashed var(--rule-2); font-size: 12.5px; line-height: 1.5; color: #2c2820; }
+.obit-surp b, .obit-long b { font-family: var(--mono); font-size: 10.5px; color: var(--red); margin-right: 5px; }
+.obit-surp span, .obit-long span { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.obit-note { margin: 8px 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--muted); line-height: 1.55; }
+.obit-note a { color: var(--ink); }
+.saved-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.sv-week { font-size: 11.5px; line-height: 1.55; color: #3a342a; }
+.sv-week b { font-family: var(--mono); color: var(--ink); }
+.sv-week a { color: var(--red); }
+.rbtn-go { text-decoration: none; display: inline-block; background: var(--ink); color: var(--paper); }
+.rbtn-go:hover { background: var(--red); border-color: var(--red); color: var(--paper); }
+
+/* ───────── 제목 생존 확인서 /life/ 페이지 (2026-12-28 2차) ───────── */
+.cert-wrap { max-width: 860px; }
+.cert-mast .cert-tag { font-size: 15px; }
+.cert-mast .mast-row { white-space: normal; flex-wrap: wrap; gap: 2px 10px; }
+.cert-head { border-top: 2px solid var(--ink); padding-top: 12px; }
+.cert-title { font-family: var(--serif); font-weight: 700; font-size: 34px; line-height: 1.22; letter-spacing: -0.03em; margin: 4px 0 6px; overflow-wrap: anywhere; }
+.cert-sub { margin: 0 0 4px; font-size: 13px; color: #3a342a; }
+.cert-sub b { font-family: var(--serif); }
+.cert-sub span { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.cert-gram { margin: 4px 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.gram-lead-s { font-family: var(--mono); font-size: 10.5px; color: var(--ink); font-weight: 600; margin-right: 3px; }
+.cert-nums { display: grid; grid-template-columns: repeat(4, 1fr); margin: 10px 0 12px; border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); }
+.cert-nums > div { padding: 8px 10px 6px; border-left: 1px solid var(--rule-2); display: flex; flex-direction: column; }
+.cert-nums > div:first-child { border-left: 0; padding-left: 0; }
+.cert-nums dt { font-family: var(--mono); font-size: 10px; letter-spacing: .04em; color: var(--muted); }
+.cert-nums dd { margin: 2px 0 0; font-family: var(--serif); font-weight: 700; font-size: 30px; line-height: 1.05; letter-spacing: -0.03em; }
+.cert-nums dd span { font-size: 15px; margin-left: 1px; }
+.cert-nums dd.cert-date { font-family: var(--mono); font-size: 22px; letter-spacing: -0.02em; }
+.cert-nums em { font-style: normal; font-family: var(--mono); font-size: 9.5px; color: var(--muted); margin-top: 3px; }
+.cert-nums em.life-grade { align-self: flex-start; font-family: var(--sans); font-size: 10.5px; font-weight: 700; padding: 1px 6px; border: 1px solid var(--ink); color: var(--paper); background: var(--ink); }
+.cert-nums em.lg-hi { background: var(--green); border-color: var(--green); }
+.cert-nums em.lg-lo { background: var(--red); border-color: var(--red); }
+
+.clock { margin: 0 0 14px; padding: 10px 12px 8px; border: 2px solid var(--ink); background: var(--paper-2); }
+.clock-h { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #2c2820; }
+.clock-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px 12px; }
+.clock-bars li { display: grid; grid-template-columns: 1fr; grid-template-areas: "w" "bar" "pct"; gap: 2px; align-items: center; }
+.ck-w { grid-area: w; font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
+.ck-bar { grid-area: bar; height: 12px; background: var(--rule); }
+.ck-bar i { display: block; height: 100%; background: var(--ink); }
+.ck-pct { grid-area: pct; font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.clock-bars li.on .ck-bar i { background: var(--red); }
+.clock-bars li.on .ck-pct { color: var(--red); }
+.clock-foot { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--rule-2); font-size: 12.5px; line-height: 1.55; color: #3a342a; }
+.clock-foot b { font-family: var(--serif); font-weight: 700; color: var(--red); }
+
+.cert-kicker { margin: 10px 0 6px; font-size: 13px; line-height: 1.5; color: #2c2820; }
+.sim, .twins { margin: 0 0 14px; padding: 8px 10px 8px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
+.sim-list { list-style: none; margin: 0; padding: 0; }
+.sim-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 7px 0; border-top: 1px solid var(--rule); }
+.sim-list li:first-child { border-top: 0; }
+.sim-delta { font-family: var(--mono); font-size: 13px; font-weight: 700; min-width: 56px; }
+.sim-delta.up { color: var(--green); }
+.sim-delta.down { color: var(--red); }
+.sim-main { flex: 1 1 220px; display: flex; flex-direction: column; }
+.sim-title { font-family: var(--serif); font-weight: 700; font-size: 16.5px; line-height: 1.35; text-decoration: none; }
+.sim-title:hover { text-decoration: underline; text-decoration-color: var(--red); }
+.sim-meta { font-family: var(--mono); font-size: 10px; color: var(--muted); line-height: 1.5; }
+.sim .rbtn { padding: 3px 8px; font-size: 11px; }
+
+.twins-list { list-style: none; margin: 0; padding: 0; }
+.twins-list li { padding: 6px 0; border-top: 1px solid var(--rule); }
+.twins-list li:first-child { border-top: 0; }
+.twins-list a { display: block; font-family: var(--serif); font-weight: 700; font-size: 15.5px; line-height: 1.4; text-decoration: none; }
+.twins-list a:hover { text-decoration: underline; text-decoration-color: var(--red); }
+.tw-m { display: block; font-family: var(--mono); font-size: 10px; color: var(--muted); margin-top: 1px; }
+.twins-died { margin: 8px 0 0; padding: 6px 8px; border-left: 3px solid var(--red); background: rgba(200,65,43,.06); font-size: 12.5px; line-height: 1.5; }
+.twins-died b { font-family: var(--mono); font-size: 10.5px; color: var(--red); display: block; margin-bottom: 2px; }
+.twins-died span { font-family: var(--mono); font-size: 10px; color: var(--muted); }
+.twins-note { margin: 6px 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--muted); line-height: 1.5; }
+
+.cert-share { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; }
+.cert-share .btn-solid { padding: 8px 12px; font-size: 13px; }
+.cert-share-n { font-family: var(--mono); font-size: 10px; color: var(--muted); flex: 1 0 100%; }
+.cert-src { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+.cert-src a { color: var(--ink); font-weight: 600; }
+.cert-form { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 8px 0; }
+.cert-form label { font-size: 12.5px; font-weight: 700; }
+.cert-form input { flex: 1 1 220px; min-width: 0; padding: 9px 11px; border: 1px solid var(--ink); background: var(--paper-2); font-family: var(--serif); font-weight: 700; font-size: 16px; }
+.cert-ex .chip { font-size: 12px; text-decoration: none; display: inline-block; margin: 2px 0; }
+.cert-ex .chip span { font-family: var(--mono); font-size: 9.5px; color: var(--muted); margin-left: 3px; }

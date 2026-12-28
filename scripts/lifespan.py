@@ -210,7 +210,7 @@ def main():
             cu = by_key_week[key].get(b, {})
             for url, meta in pa.items():
                 pool.append({"title": meta["title"], "kept": url in cu, "responses": meta["responses"],
-                             "domain": meta["domain"], "type": meta["type"], "key": key, "win": (a, b)})
+                             "domain": meta["domain"], "type": meta["type"], "key": key, "win": (a, b), "url": url})
             wt += len(pa); wk += sum(1 for url in pa if url in cu)
         index_rows.append({"from": a, "to": b, "prev": wt, "kept": wk, "pct": pct(wk, wt)})
 
@@ -473,6 +473,118 @@ def main():
         by_cat.append({"key": key, "name": (snaps.get(key) or {}).get("name") or key,
                        "n": s["n"], "kept": s["kept"], "survPct": s["survPct"]})
 
+    # ── 뉴스급 발견: 표본 30개 이상 도메인에서 다음 주에 ‘한 개도’ 남지 않은 곳 (0건) + 대조 도메인 ──
+    TYPE_KO = dict(TYPE_LABELS)
+    DOMAIN_KO = {"cafe.naver.com": "네이버 카페", "blog.naver.com": "네이버 블로그", "youtube.com": "유튜브",
+                 "instagram.com": "인스타그램", "news.jkn.co.kr": "재경일보", "map.naver.com": "네이버 지도",
+                 "place.naver.com": "네이버 플레이스", "a-ha.io": "아하", "v.daum.net": "다음",
+                 "product.shopping.naver.com": "네이버 쇼핑", "apps.apple.com": "앱스토어", "play.google.com": "구글 플레이"}
+
+    def dom_row(name):
+        s = dom_stats.get(name)
+        if not s or not s["n"]:
+            return None
+        return {"domain": s["domain"], "label": DOMAIN_KO.get(s["domain"], s["domain"]), "type": s["type"],
+                "typeLabel": TYPE_KO.get(s["type"], s["type"]), "n": s["n"], "kept": s["kept"],
+                "survPct": pct(s["kept"], s["n"])}
+
+    dom_big = [d for d in dom_stats.values() if d["n"] >= 30]
+    zero_cands = [d for d in dom_big if d["kept"] == 0]
+    zero_d = max(zero_cands, key=lambda d: d["n"]) if zero_cands else None
+    top_d = max(dom_big, key=lambda d: (pct(d["kept"], d["n"]), d["n"])) if dom_big else None
+    news = {
+        "zero": dom_row(zero_d["domain"]) if zero_d else None,
+        "top": dom_row(top_d["domain"]) if top_d else None,
+        "blog": dom_row("blog.naver.com"),
+        "youtube": dom_row("youtube.com"),
+        "instagram": dom_row("instagram.com"),
+        "media": dom_row("news.jkn.co.kr"),
+        "windows": len(windows), "sample": n_pool,
+    }
+    if news["zero"]:
+        cnt = {}
+        for x in pool:
+            if x["domain"] == news["zero"]["domain"]:
+                cnt[x["key"]] = cnt.get(x["key"], 0) + 1
+        if cnt:
+            zk = max(cnt, key=lambda kk: cnt[kk])
+            news["zero"]["cat"] = zk
+            news["zero"]["catName"] = (snaps.get(zk) or {}).get("name") or zk
+
+    # ── 이번 주 제목 생사 확인 — 부고(사라진 제목) · 장수(남은 제목) 실제 사례 (최신 측정 주 경계) ──
+    def example_ok(t, domain=""):
+        t = (t or "").strip()
+        if len(t) < 8 or domain == "genrank.com":
+            return False
+        if " " not in t and re.search(r"\.[a-z]{2,}$", t, re.I):
+            return False
+        if re.fullmatch(r"[A-Za-z0-9.\-]+", t):
+            return False
+        return True
+
+    def gram_ids(title):
+        return [gid for gid, _g, rx in GRAMMAR_RX if rx.search(title)]
+
+    def wrow(x):
+        return {"title": x["title"], "domain": x["domain"], "type": x["type"],
+                "typeLabel": TYPE_KO.get(x["type"], x["type"]), "responses": x["responses"],
+                "predPct": round(model_p(w_hold, x["title"], x["type"]) * 100, 1),
+                "cat": (snaps.get(x["key"]) or {}).get("name") or x["key"], "key": x["key"],
+                "url": x.get("url", ""), "match": gram_ids(x["title"])}
+
+    lw_rows = [x for x in pool if x["win"] == last_win]
+    died_rows = [wrow(x) for x in lw_rows if not x["kept"] and example_ok(x["title"], x["domain"])]
+    surv_ok = [wrow(x) for x in lw_rows if x["kept"] and example_ok(x["title"], x["domain"])]
+
+    def uniq_pick(rows, key, picked, limit=3):
+        for r in sorted(rows, key=key):
+            if len(picked) >= limit:
+                break
+            if any(r["url"] == p["url"] or r["title"] == p["title"] for p in picked):
+                continue
+            picked.append(r)
+
+    died_picks = []
+    uniq_pick(died_rows, lambda r: (-r["responses"], -r["predPct"], r["title"]), died_picks)  # 가장 많이 인용된 사라진 제목
+    uniq_pick(died_rows, lambda r: (-r["predPct"], -r["responses"], r["title"]), died_picks)  # 모델 예측이 가장 높았는데 사라진 제목
+    uniq_pick(died_rows, lambda r: (-r["responses"], -r["predPct"], r["title"]), died_picks)
+    surv_picks = []
+    uniq_pick(surv_ok, lambda r: (-r["responses"], -r["predPct"], r["title"]), surv_picks)
+    uniq_pick(surv_ok, lambda r: (-r["responses"], -r["predPct"], r["title"]), surv_picks)
+    uniq_pick(surv_ok, lambda r: (-r["predPct"], -r["responses"], r["title"]), surv_picks)
+    surp_pool = [r for r in surv_ok if r["responses"] >= 2] or surv_ok
+    surprise = sorted(surp_pool, key=lambda r: (r["predPct"], -r["responses"], r["title"]))[0] if surp_pool else None
+
+    weekly = {
+        "window": {"from": last_win[0], "to": last_win[1]},
+        "n": n_lat, "kept": k_lat, "survPct": pct(k_lat, n_lat), "diedN": n_lat - k_lat,
+        "died": died_picks, "survived": surv_picks, "surprise": surprise,
+        "model": "holdout",
+        "note": "모델 예측(predPct)은 최신 주를 빼고 적합한 홀드아웃 모델(model.holdout.coef)로 계산한 값입니다.",
+    }
+
+    # ── 5주 내내 인용된 제목(모든 측정 주 생존) 중 실제 제목 예시 — 제목 생존 확인서의 ‘같은 문법 장수 사례’ ──
+    longest_rows = []
+    if len(weeks) >= 5:
+        w0 = weeks[0]
+        seen_t = set()
+        for key in keys:
+            for url, meta in by_key_week[key].get(w0, {}).items():
+                if not all(url in by_key_week[key].get(w, {}) for w in weeks[1:]):
+                    continue
+                if not example_ok(meta["title"], meta["domain"]) or meta["title"] in seen_t:
+                    continue
+                seen_t.add(meta["title"])
+                longest_rows.append({"title": meta["title"], "domain": meta["domain"], "type": meta["type"],
+                                     "typeLabel": TYPE_KO.get(meta["type"], meta["type"]), "responses": meta["responses"],
+                                     "cat": (snaps.get(key) or {}).get("name") or key, "key": key, "url": url,
+                                     "match": gram_ids(meta["title"])})
+        longest_rows.sort(key=lambda r: (-r["responses"], r["title"]))
+        longest_rows = longest_rows[:24]
+    five = fiveWeek or {}
+    longest = {"weeks": weeks[:5] if len(weeks) >= 5 else weeks, "n": five.get("kept"), "of": five.get("prev"),
+               "pct": five.get("survPct"), "titles": longest_rows}
+
     out = {
         "source": "GenRank.com",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -502,6 +614,9 @@ def main():
         "topDomains": top_domains,
         "typeGrammar": ty_gram,
         "deathCurve": death,
+        "news": news,
+        "weekly": weekly,
+        "longest": longest,
         "model": model,
         "lifeDaysFormula": "예상 수명(일) = 7 / (1 - 1주 생존율). 측정이 1주 단위라 매주 생존율이 같다고 볼 때의 기댓값(기하분포)이며, 관측된 1주 생존율을 일 단위로 환산한 근사치입니다.",
         "byCat": by_cat,
@@ -538,6 +653,15 @@ def main():
     print("  model auc", model["auc"], "logloss", model["logloss"], "holdout", model["holdout"]["auc"],
           "pred", model["holdout"]["predPct"], "obs", model["holdout"]["obsPct"], "coef", model["coef"])
     print("  lifeDays pool", life_days(pct(k_pool, n_pool)))
+    print("  news zero", news["zero"], "top", news["top"])
+    print("  weekly", weekly["window"], weekly["n"], weekly["kept"], f'{weekly["survPct"]}%', "died", weekly["diedN"])
+    for r in died_picks:
+        print("   died", r["responses"], r["predPct"], r["domain"], "|", r["title"][:70])
+    for r in surv_picks:
+        print("   surv", r["responses"], r["predPct"], r["domain"], "|", r["title"][:70])
+    if surprise:
+        print("   surprise", surprise["responses"], surprise["predPct"], surprise["domain"], "|", surprise["title"][:70])
+    print("  longest", longest["n"], "/", longest["of"], f'{longest["pct"]}%', "examples", len(longest["titles"]))
     print("  hall: 3주 연속", hall["n"], "/", hall["of"], f'{hall["pct"]}%', "· 문법",
           [(g["label"], g["pct"], g["basePct"]) for g in surv_profile])
     for r in by_cat:

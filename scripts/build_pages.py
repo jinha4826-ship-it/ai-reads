@@ -170,7 +170,7 @@ def make_design_page(week):
     import shutil
     d = os.path.join(PUBLIC, "design")
     os.makedirs(d, exist_ok=True)
-    for nm in ("mobile-first.png", "desktop-1280.png"):
+    for nm in ("mobile-first.png", "desktop-1280.png", "mobile-life.png", "desktop-life.png", "mobile-bignews.png"):
         src = os.path.join(ROOT, "docs", nm)
         if os.path.exists(src):
             shutil.copy(src, os.path.join(d, nm))
@@ -191,7 +191,7 @@ def make_design_page(week):
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/responsive.css"></head><body><div class="wrap">
 <header class="mast"><div class="mast-row"><span class="mast-kicker">AI가 인용한 제목 · 디자인 사양</span><span class="mast-date">%(week)s 주간</span></div>
 <h1 class="nameplate">디자인 사양</h1><p class="tagline">활판 인쇄(letterpress) <em>주간 인용 제목지</em> — 색 5개, 글꼴 3계열, 1px 규칙선, 375·480·900·1180px.</p>
-<div class="weekline">적용 화면: <a href="/">첫 화면</a> · <a href="/c/software-social-dating/">/c/software-social-dating/</a> · <a href="/q/dating-apps-ko/">/q/dating-apps-ko/</a></div></header>
+<div class="weekline">적용 화면: <a href="/">첫 화면</a> · <a href="/life/?t=2026%20%EB%8D%B0%EC%9D%B4%ED%8C%85%20%EC%95%B1%20%EC%B6%94%EC%B2%9C%20TOP%205">/life/ 제목 생존 확인서</a> · <a href="/c/software-social-dating/">/c/software-social-dating/</a> · <a href="/q/dating-apps-ko/">/q/dating-apps-ko/</a></div></header>
 <main class="result"><section class="hero"><p class="kicker">01 — 색 (5색)</p><h2 class="sec-title">색</h2><div class="ds-grid">%(sw)s</div>
 <p class="hero-lede">보라·파랑 그라데이션 없음 · 이모지 아이콘 없음 · 한쪽에 색 띠를 두른 카드 없음 · 빛나는 유리 상자 없음 · 똑같은 카드 격자 대신 규칙선과 여백.</p></section>
 <section class="gram"><p class="kicker">02 — 글꼴 (3계열)</p><h2 class="sec-title">글꼴</h2>
@@ -209,7 +209,8 @@ def make_design_page(week):
 <pre style="white-space:pre-wrap;word-break:break-word;background:#fffdf7;border:1px solid #d8cfbc;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55">%(css)s</pre>
 <p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
 <p class="hero-lede"><b>제목 수명·유통기한 도장</b>: 제목 3안마다 주홍 이중 테두리 도장 <code>.stamp</code>(‘AI 인용 유통기한 · 포털·블로그 / 2027-01-05’, −2° 기울임 · 안쪽 1px 선) + ‘수명 N일 · 1주 생존 XX%% · 등급’ + <b>올릴 곳</b> 가로 스크롤 칩 <code>.ch-chip</code>(선택 = 잉크 바탕에 종이 글자 · 모바일은 오른쪽 페이드) · <b>인용 영수증</b> <code>.receipt</code>(점선 테두리 · 측정 주 · 제목 · 올릴 곳 · 걸린 문법 · 1주 생존 · 예상 수명 · 유통기한 도장 · 올릴 곳별 유통기한 막대 6줄) · <b>내 제목 유통기한</b> <code>.saved</code>(D-Day 배지 · 만료 알림 캘린더 (.ics) 버튼 · 새 측정 주 띠) · 1면 <b>사망 곡선</b> <code>.death</code>(0주 100%% → 1주 → 2주 → 3주 주홍 막대) · 06 문법 행 ‘1주 생존 41.3%% · 수명 11.9일 — 375개 중 155개 생존’ · 수명 검사서 PNG(1080×1350)에 예상 수명과 ‘유통기한’ 도장 · 사람 검색어 줄은 가로 스크롤 칩(1px #b9ad94 테두리)과 ‘10개 중 N개가 AI 인용 문법과 겹침’ 고정폭 수치.</p>
-<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375×812 첫 화면(주제어 입력칸 + 제목 3안)</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면(제목 3안 3열)</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
+<p class="hero-lede"><b>뉴스급 발견·주간 부고란</b>: 1면 맨 위 <code>.bignews</code>(2px 잉크 테두리 상자 · 주홍 태그 ‘이번 주 뉴스급 발견’ · 명조 27px 한 줄 · 주홍 0개) · <code>.obit</code> 2열 그리드(부고 주홍 제목 vs 장수 초록 제목 · 각 항목 1px 규칙선 · 메타는 고정폭 10px) · <b>제목 생존 확인서</b> <code>/life/</code>: 4칸 숫자 격자 <code>.cert-nums</code> · <b>5주 수명 시계</b> <code>.clock</code>(2px 테두리 상자 · 6칸 막대 · 5주 칸만 주홍) · 한 단어 교체 <code>.sim</code>(+N일 초록/−N일 주홍) · 실제 장수 제목 <code>.twins</code>.</p>
+<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375×812 첫 화면(주제어 입력칸 + 제목 3안)</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면(제목 3안 3열)</a> · <a href="/design/mobile-bignews.png">1면 뉴스급 발견 + 주간 부고란</a> · <a href="/design/mobile-life.png">375 제목 생존 확인서</a> · <a href="/design/desktop-life.png">1280 제목 생존 확인서</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
 <section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
 <footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 반응형: <a href="/responsive.css">/responsive.css</a> · 데이터 출처: GenRank.com · 측정 주 %(week)s</p></footer>
 </div></body></html>
@@ -487,7 +488,7 @@ def main():
     make_directory_pages(cats, snaps, qindex, week)
 
     # 5) sitemap + robots
-    urls = ["%s/" % BASE, "%s/q/" % BASE, "%s/c/" % BASE, "%s/design/" % BASE] + ["%s/c/%s/" % (BASE, c["key"]) for c in cats] + ["%s/q/%s/" % (BASE, s) for s in qindex]
+    urls = ["%s/" % BASE, "%s/life/" % BASE, "%s/q/" % BASE, "%s/c/" % BASE, "%s/design/" % BASE] + ["%s/c/%s/" % (BASE, c["key"]) for c in cats] + ["%s/q/%s/" % (BASE, s) for s in qindex]
     sm = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join(
         "  <url><loc>%s</loc></url>\n" % esc(u) for u in urls) + "</urlset>\n"
     with open(os.path.join(PUBLIC, "sitemap.xml"), "w", encoding="utf-8") as f:

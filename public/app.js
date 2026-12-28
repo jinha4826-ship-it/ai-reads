@@ -281,6 +281,39 @@
     toast("저장한 제목 " + n + "개의 유통기한 알림 캘린더(.ics)를 내려받았습니다");
   }
 
+  /* 저장한 제목의 ‘매주 월요일 주간 생존 점검’ — 매주 월요일 09:00 KST 반복 일정 (새 측정 주 스냅샷은 월요일 09:10 반영) */
+  function icsWeekly() {
+    var kst = new Date(Date.now() + 9 * 3600 * 1000);
+    var day = kst.getUTCDay(); // 0=일 … 6=토 (KST 기준)
+    var add = (1 - day + 7) % 7;
+    if (add === 0 && kst.getUTCHours() >= 9) add = 7;
+    var start = new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate() + add, 0, 0, 0)); // 월요일 09:00 KST
+    var end = new Date(start.getTime() + 30 * 60 * 1000);
+    function f(d) { return d.getUTCFullYear() + pad(d.getUTCMonth() + 1) + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + pad(d.getUTCMinutes()) + "00Z"; }
+    var titles = state.saved.map(function (s, i) {
+      var ei = savedExpiryInfo(s);
+      return (i + 1) + ". " + s.title + " — 예상 1주 생존 " + (ei.pct != null ? ei.pct + "%" : "—") + " · 유통기한 " + (ei.day || "—");
+    }).join(" | ");
+    var lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//AI가 인용한 제목//ai-reads//KO", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+      "BEGIN:VEVENT",
+      "UID:weekly-check@ai-reads.pages.dev",
+      "DTSTAMP:" + f(new Date()),
+      "DTSTART:" + f(start), "DTEND:" + f(end),
+      "RRULE:FREQ=WEEKLY;BYDAY=MO",
+      "SUMMARY:" + icsEsc("내 제목 주간 생존 점검 — 저장 " + state.saved.length + "개"),
+      "DESCRIPTION:" + icsEsc("매주 월요일 09:10 새 측정 주 스냅샷이 들어오면 저장한 제목의 1주 생존율·유통기한을 다시 계산합니다. " + (titles ? "저장한 제목: " + titles : "저장한 제목이 없으면 먼저 제목 3안의 ‘제목 저장’을 누르세요.") + " 데이터: GenRank.com · https://ai-reads.pages.dev/"),
+      "URL:https://ai-reads.pages.dev/",
+      "BEGIN:VALARM", "TRIGGER:-PT0M", "ACTION:DISPLAY", "DESCRIPTION:" + icsEsc("새 측정 주 — 저장한 내 제목 주간 생존 점검"), "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"];
+    var blob = new Blob([lines.map(icsFold).join("\r\n") + "\r\n"], { type: "text/calendar;charset=utf-8" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ai-reads-weekly-check.ics";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); if (a.parentNode) a.parentNode.removeChild(a); }, 600);
+    toast("매주 월요일 09:00 주간 생존 점검 캘린더(.ics)를 내려받았습니다");
+  }
+
   /* ───────────────────────── 저장(localStorage) ───────────────────────── */
   function loadSaved() {
     try { var j = JSON.parse(localStorage.getItem(STORE_KEY) || "{}"); return Array.isArray(j.saved) ? j.saved : []; } catch (e) { return []; }
@@ -403,14 +436,21 @@
     if (z > 30) return 99.9; if (z < -30) return 0;
     return Math.round(1000 / (1 + Math.exp(-z))) / 10;
   }
-  /* 유통기한 도장 — 오늘(KST) 발행 기준 예상 날짜와 수명(일) */
+  /* 유통기한 도장 — 오늘(KST) 발행 기준 예상 날짜와 수명(일). opts.href 가 있으면 도장을 누르면 그 제목의 생존 확인서(/life/)가 열린다 */
+  function lifeURL(title, ch) {
+    return "/life/?t=" + encodeURIComponent(String(title || "").trim()) + "&ch=" + encodeURIComponent(ch || state.channel || "portal");
+  }
   function stampHTML(p, opts) {
     if (p == null) return "";
     opts = opts || {};
     var ex = expiryISO(p); if (!ex) return "";
     var days = lifeDaysOf(p);
     var chNote = opts.ch ? ' · ' + chLabel(opts.ch) : '';
-    return '<span class="stamp" title="오늘 발행하면 예상 유통기한 — 1주 생존율을 7/(1-p)일로 환산"><span class="stamp-k">AI 인용 유통기한' + esc(chNote) + '</span><b class="stamp-d">' + esc(ex) + '</b></span>'
+    var inner = '<span class="stamp-k">AI 인용 유통기한' + esc(chNote) + (opts.href ? ' · 확인서↗' : '') + '</span><b class="stamp-d">' + esc(ex) + '</b>';
+    var stamp = opts.href
+      ? '<a class="stamp stamp-link" href="' + esc(opts.href) + '" target="_blank" rel="noopener" title="누르면 이 제목의 제목 생존 확인서(5주 수명 시계·실제 장수 사례)가 열립니다">' + inner + '</a>'
+      : '<span class="stamp" title="오늘 발행하면 예상 유통기한 — 1주 생존율을 7/(1-p)일로 환산">' + inner + '</span>';
+    return stamp
       + (opts.noSide ? '' : '<span class="stamp-side"><b class="stamp-days">수명 ' + days + '일</b><span class="stamp-sub">1주 생존 ' + p + '% · ' + lifeGrade(p) + '</span></span>');
   }
   function lifeGrade(p) {
@@ -633,6 +673,47 @@
       + '</section>';
   }
 
+  /* ───────────────────────── 주간 뉴스급 발견 · 제목 생사 확인(부고·장수) — lifespan.json news/weekly/longest ───────────────────────── */
+  function bignewsHTML(l) {
+    var nw = l && l.news; if (!nw || !nw.zero) return '';
+    var z = nw.zero, bl = nw.blog, tp = nw.top, yt = nw.youtube, ig = nw.instagram;
+    var gurl = GRQ + '/c/' + encodeURIComponent(z.cat || 'software-social-dating');
+    var cmp = [];
+    if (tp) cmp.push(esc(tp.label) + ' ' + tp.n + '개 중 ' + tp.kept + '개(' + tp.survPct + '%)');
+    if (yt) cmp.push(esc(yt.label) + ' ' + yt.n + '개 중 ' + yt.kept + '개(' + yt.survPct + '%)');
+    if (ig) cmp.push(esc(ig.label) + ' ' + ig.n + '개 중 ' + ig.kept + '개(' + ig.survPct + '%)');
+    return '<div class="bignews" aria-label="이번 주 뉴스급 발견">'
+      + '<p class="bn-k"><span class="bn-tag">이번 주 뉴스급 발견</span>측정 주 ' + esc(l.week_start) + ' · 대표 ' + l.categories + '개 카테고리 · 주 경계 ' + nw.windows + '번 풀링(직전 주 인용 제목 ' + fmtN(nw.sample) + '개 추적)</p>'
+      + '<p class="bn-line">' + esc(z.label) + '(<b>' + esc(z.domain) + '</b>)에서 AI가 인용한 제목 <b>' + z.n + '개</b> — 다음 주에 남은 건 <span class="bn-zero">' + z.kept + '개</span></p>'
+      + '<p class="bn-sub">같은 네이버라도 ' + (bl ? '<b>' + esc(bl.label) + ' ' + bl.n + '개 중 ' + bl.kept + '개(' + bl.survPct + '%)</b>' : '') + '는 다음 주에도 남았다. ' + cmp.join(' · ') + '. — <a href="' + gurl + '" target="_blank" rel="noopener">GenRank.com ‘' + esc(z.catName || z.cat) + '’ 에디션 ' + esc(l.week_start) + ' ↗</a></p>'
+      + '<p class="bn-note">도메인별 비교 — 같은 URL이 직전 주 인용 목록과 다음 주 인용 목록에 모두 있으면 생존(표본 30개 이상 도메인) · 풀링 직전 주 제목 ' + fmtN(nw.sample) + '개 · 원시값은 아래 ‘API 원시값 보기’ [뉴스급].</p>'
+      + '</div>';
+  }
+
+  function obitHTML(l) {
+    var wk = l && l.weekly; if (!wk || !wk.died || !wk.died.length) return '';
+    function li(r) {
+      var t = r.title.length > 84 ? r.title.slice(0, 82) + '…' : r.title;
+      var link = r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener nofollow">' + esc(t) + '</a>' : esc(t);
+      return '<li>' + link + '<span class="obit-m">' + esc(r.domain) + ' · ' + esc(r.typeLabel) + ' · ' + esc(r.cat) + ' · 인용 답변 ' + r.responses + '개 · 홀드아웃 예측 ' + r.predPct + '%'
+        + ' · <a href="' + GRQ + '/c/' + esc(r.key) + '" target="_blank" rel="noopener">GenRank.com ↗</a></span></li>';
+    }
+    var lf = l.fiveWeek || {}, lg = l.longest || {};
+    var longOne = (lg.titles && lg.titles.length) ? lg.titles[0] : null;
+    var surp = wk.surprise || null;
+    var nwN = (lg.weeks || []).length || 5;
+    return '<div class="obit" aria-label="이번 주 제목 생사 확인 — 부고와 장수">'
+      + '<p class="obit-k"><b class="death-t">주간 제목 생사 확인</b>최신 측정 주 ' + esc(wk.window.from) + ' → ' + esc(wk.window.to) + ' — 직전 주 인용 제목 ' + fmtN(wk.n) + '개 중 이번 주에도 남은 제목 <b>' + fmtN(wk.kept) + '개(' + wk.survPct + '%)</b> · 사라진 제목 <b>' + fmtN(wk.diedN) + '개</b> · ' + nwN + '주 내내 남은 제목 <b>' + (lf.kept != null ? lf.kept : '—') + '개(' + (lf.survPct != null ? lf.survPct : '—') + '%)</b></p>'
+      + '<div class="obit-grid">'
+      + '<div class="obit-col obit-died"><h4 class="obit-h">부고 — 이번 주 인용 목록에서 사라진 제목</h4><ol>' + wk.died.map(li).join('') + '</ol></div>'
+      + '<div class="obit-col obit-lived"><h4 class="obit-h">장수 — 이번 주에도 남은 제목</h4><ol>' + wk.survived.map(li).join('') + '</ol>'
+      + (surp ? '<p class="obit-surp"><b>예상 밖 생존</b> — “' + esc(surp.title) + '” <span>' + esc(surp.domain) + ' · ' + esc(surp.typeLabel) + ' · 인용 답변 ' + surp.responses + '개 · 모델 예측 ' + surp.predPct + '%였는데 살아남음</span></p>' : '')
+      + (longOne ? '<p class="obit-long"><b>' + nwN + '주 내내 인용된 ' + (lf.kept != null ? lf.kept : '—') + '개 중</b> — “' + esc(longOne.title) + '” <span>' + esc(longOne.domain) + ' · 인용 답변 ' + longOne.responses + '개 · ' + esc(longOne.cat) + '</span></p>' : '')
+      + '</div></div>'
+      + '<p class="obit-note">홀드아웃 모델 예측은 최신 주를 빼고 적합한 모델(model.holdout.coef)로 계산한 값 — 예측이 높아도 사라지고 낮아도 남습니다. 이 리포트는 매주 월요일 09:10 새 측정 주 스냅샷(snapshot.yml)이 들어오면 통째로 바뀝니다 — 다음 회차 <b>' + esc(nextMeasure().iso) + '</b> · <a href="/feed.xml">주간 리포트 RSS</a> · <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.xml">feed.xml 내려받기</a></p>'
+      + '</div>';
+  }
+
   /* ───────────────────────── 01 이번 주 1면 — 교차 카테고리 실측 발견 (findings.json) ───────────────────────── */
   function frontHTML() {
     var f = state.findings;
@@ -673,6 +754,20 @@
     }
     if (l.typeGrammar) raw.push('[수명 8] 문법 × 올린 곳 — ' + l.typeGrammar.map(function (x) { return x.typeLabel + '·' + x.label + ' ' + x.kept + '/' + x.n + ' (' + x.survPct + '%)'; }).join(' · '));
     if (l.model) raw.push('[수명 9] 수명 모델 — 로지스틱 주효과 n=' + l.model.n + ' AUC ' + l.model.auc + ' logloss ' + l.model.logloss + ' · 홀드아웃(' + l.model.holdout.window + ', n=' + l.model.holdout.n + ') AUC ' + l.model.holdout.auc + ' 예측 ' + l.model.holdout.predPct + '% vs 실제 ' + l.model.holdout.obsPct + '% · 5분위 보정 ' + (l.model.calibration || []).map(function (x) { return x.predPct + '→' + x.obsPct + '% (n=' + x.n + ')'; }).join(' / ') + ' · 계수 ' + JSON.stringify(l.model.coef));
+    if (l.news && l.news.zero) {
+      var nw = l.news;
+      raw.push('[뉴스급] 도메인별 1주 생존(표본 30개 이상, 풀링 ' + nw.sample + '개) — 전부 0인 도메인: ' + nw.zero.domain + ' ' + nw.zero.kept + '/' + nw.zero.n + ' (' + nw.zero.survPct + '%) · ' + ['blog', 'top', 'youtube', 'instagram'].map(function (k) { return nw[k] ? nw[k].domain + ' ' + nw[k].kept + '/' + nw[k].n + ' (' + nw[k].survPct + '%)' : ''; }).filter(Boolean).join(' · '));
+    }
+    if (l.weekly) {
+      var wk = l.weekly;
+      raw.push('[주간 생사 ' + wk.window.from + '→' + wk.window.to + '] 직전 주 ' + wk.n + ' → 남은 제목 ' + wk.kept + ' (' + wk.survPct + '%) · 사라진 제목 ' + wk.diedN + ' — 모델 예측은 최신 주를 뺀 홀드아웃 모델(model.holdout.coef)로 계산');
+      (wk.died || []).forEach(function (r) { raw.push('  부고(사라짐) — ' + r.title + ' · ' + r.domain + ' · ' + r.typeLabel + ' · 인용 답변 ' + r.responses + ' · 예측 ' + r.predPct + '% · ' + r.url); });
+      (wk.survived || []).forEach(function (r) { raw.push('  장수(남음) — ' + r.title + ' · ' + r.domain + ' · ' + r.typeLabel + ' · 인용 답변 ' + r.responses + ' · 예측 ' + r.predPct + '% · ' + r.url); });
+      if (wk.surprise) raw.push('  예상 밖 생존 — ' + wk.surprise.title + ' · ' + wk.surprise.domain + ' · 인용 답변 ' + wk.surprise.responses + ' · 예측 ' + wk.surprise.predPct + '%');
+    }
+    if (l.longest) {
+      raw.push('[장수 ' + (l.longest.weeks || []).length + '주 내내] ' + l.longest.n + '/' + l.longest.of + ' (' + l.longest.pct + '%) — 예시 ' + (l.longest.titles || []).length + '개: ' + (l.longest.titles || []).slice(0, 6).map(function (r) { return r.title + ' (' + r.domain + ')'; }).join(' · '));
+    }
     raw.push('  재현: python3 scripts/fetch_history.py → scripts/lifespan.py → public/data/lifespan.json (원시 스냅샷: public/data/snapshots/*.json · history-*.json)');
     raw.push('[출처 1] 겹침 — 질문 ' + o.questions + ' · URL 합집합 ' + o.urls + ' · 1곳만 ' + o.single + ' (' + o.singlePct + '%) · 2곳 ' + (dist['2'] || 0) + ' · 3곳 ' + (dist['3'] || 0) + ' · 4곳 ' + (dist['4'] || 0) + ' · 5곳 이상 ' + o.fivePlus);
     raw.push('  API: GET /questions/{slug}/results?language=ko → data.responses[6].citations[].url (39개 질문)');
@@ -684,6 +779,7 @@
       + '<p class="kicker">02 — 이번 주 1면 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적' + esc(live) + '</span></p>'
       + '<h2 class="fp-lead">제목에도 <em>유통기한</em>이 있다 — AI가 인용한 제목의 <em>평균 수명</em>은 <span class="fp-big">' + lifeDaysOf(p.survPct) + '일</span></h2>'
       + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' ' + ((l.weeks || []).length) + '번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(1주 수명 ' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 그 1주 생존율이 매주 같다고 보고 일로 환산하면 <b>평균 수명 ' + lifeDaysOf(p.survPct) + '일</b>입니다(7÷(1−' + (p.survPct / 100).toFixed(3) + '), 근사치). 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.' + ((l.index && l.index.length) ? ' <b class="fp-index">주간 제목 수명 지수</b> ' + l.index.map(function (x) { return x.pct + '%'; }).join(' → ') + ' (' + l.index.map(function (x) { return x.from.slice(5).replace('-', '.') + '→' + x.to.slice(5).replace('-', '.') + ' ' + fmtN(x.prev) + '개'; }).join(' · ') + ')' : '') + '</p>'
+      + bignewsHTML(l)
       + (function () {
           var dc = l.deathCurve; if (!dc || !dc.cohort || !dc.cohort.points || dc.cohort.points.length < 3) return '';
           var co = dc.cohort, pts = co.points, w1 = pts[1] || {};
@@ -703,6 +799,7 @@
             + '전체 ' + fmtN(m.n) + '개를 예측 순서로 5분위로 나누면 예측 ' + cal.map(function (x) { return x.predPct; }).join(' / ') + '% → 실제 ' + cal.map(function (x) { return x.obsPct; }).join(' / ') + '%'
             + (ratio ? ' — 모델이 ‘1주 뒤 사라질 제목’을 <b>' + ratio + '배</b> 차이(상위 5분위 ' + hi.obsPct + '% vs 하위 5분위 ' + lo.obsPct + '%)로 갈랐습니다' : '') + '.</p></div>';
         })()
+      + obitHTML(l)
       + '<ol class="fp-list">'
       + '<li class="fp-item"><span class="fp-num">' + yr.survPct + '%</span><div><h3 class="fp-h">최신·연도 제목은 ' + yr.survPct + '%가 살고, 질문형은 ' + qq.survPct + '%만 남는다</h3>'
       + '<p class="fp-p">문법별 1주 생존율(풀링 ' + fmtN(p.prev) + '개): <b>최신·연도 ' + yr.survPct + '%</b>(' + fmtN(yr.n) + '개) · 비교·차이 ' + cm.survPct + '% · 가이드·정리 ' + gd.survPct + '% · 후기·실사용 ' + rv.survPct + '% · 추천·TOP ' + rc.survPct + '% · 가격·무료 ' + pr.survPct + '% · <b>질문형 ' + qq.survPct + '%</b>. 최신 주만 봐도 최신·연도 ' + yr.latestSurvPct + '%(' + yr.latestN + '개 중 ' + yr.latestKept + ') vs 질문형 ' + qq.latestSurvPct + '%(' + qq.latestN + '개 중 ' + qq.latestKept + ').</p></div></li>'
@@ -858,7 +955,7 @@
   function reportLink() {
     var t = (state.myTitle || "").trim();
     if (!t) return;
-    copyText(BASE + "/?t=" + encodeURIComponent(t), "수명 검사 결과 링크를 복사했습니다 — 열면 이 제목의 1주 수명 검사가 바로 열립니다");
+    copyText(BASE + lifeURL(t, state.channel), "제목 생존 확인서 링크를 복사했습니다 — 열면 이 제목의 5주 수명 시계와 실제 장수 사례가 바로 열립니다");
   }
   function drawReport() {
     var cv = $("reportCanvas");
@@ -1216,11 +1313,24 @@
     var day = new Date(expMs + 9 * 3600 * 1000).toISOString().slice(0, 10);
     return { ch: ch, pct: pct, days: days, day: day, dLeft: Math.ceil((expMs - Date.now()) / 86400000) };
   }
+  /* 주간 생존 점검 — 저장한 제목이 이번 주 새 측정 주에서 어떻게 달라졌나 (저장 때 pct vs 지금 모델 + 이번 주 실제 생존율) */
+  function savedWeekly(s) {
+    var l = life(); if (!l || !l.week_start) return null;
+    var ch = s.ch || "portal";
+    var np = predictPct(s.title, ch); if (np == null) np = s.pct;
+    var delta = (s.pct != null && np != null) ? Math.round((np - s.pct) * 10) / 10 : null;
+    var ids = (s.gram || []).map(function (x) { return x.id; }).filter(function (id) { return id !== "num"; });
+    var rows = (l.grammar || []).filter(function (x) { return ids.indexOf(x.id) >= 0 && x.latestN; });
+    rows.sort(function (a, b) { return b.latestSurvPct - a.latestSurvPct; });
+    return { nowPct: np, delta: delta, gram: rows[0] || null, week: l.week_start,
+      weekPct: l.latest ? l.latest.survPct : null, weekKept: l.latest ? l.latest.kept : null, weekPrev: l.latest ? l.latest.prev : null };
+  }
   function savedHTML() {
     var snap = state.snap; var l = life();
     var freshWeek = l && l.week_start ? l.week_start : "";
     var items = state.saved.map(function (s, i) {
       var ei = savedExpiryInfo(s);
+      var wi = savedWeekly(s);
       var badge = "";
       if (ei.dLeft != null) badge = ei.dLeft > 0 ? "D-" + ei.dLeft : (ei.dLeft === 0 ? "D-DAY" : "만료 D+" + (-ei.dLeft));
       var chg = "";
@@ -1233,23 +1343,32 @@
         });
       }
       var isNew = s.week && freshWeek && s.week !== freshWeek;
+      var wkLine = "";
+      if (wi) {
+        wkLine = '<span class="sv-week"><b>주간 점검 ' + esc(wi.week) + '</b> — 내 제목 예상 1주 생존 <b>' + wi.nowPct + '%</b>'
+          + (wi.delta != null ? (wi.delta === 0 ? ' (저장 때와 같음)' : (wi.delta > 0 ? ' (+' + wi.delta + '%p)' : ' (' + wi.delta + '%p)')) : '')
+          + ' · 이번 주 실제 살아남은 제목 ' + fmtN(wi.weekKept) + '/' + fmtN(wi.weekPrev) + ' (' + wi.weekPct + '%)'
+          + (wi.gram ? ' · 같은 문법 ‘' + esc(wi.gram.label) + '’ 최신 주 ' + wi.gram.latestKept + '/' + wi.gram.latestN + ' (' + wi.gram.latestSurvPct + '%)' : '')
+          + ' · <a href="' + esc(lifeURL(s.title, ei.ch)) + '" target="_blank" rel="noopener">생존 확인서 ↗</a></span>';
+      }
       return '<li><span class="sv-d' + (ei.dLeft != null && ei.dLeft <= 0 ? ' over' : '') + '">' + esc(badge || "—") + '</span>'
         + '<div class="sv-main"><span class="sv-title">' + esc(s.title) + '</span>'
         + '<span class="sv-meta">유통기한 <b>' + esc(ei.day || "—") + '</b> · 수명 ' + ei.days + '일 · ' + esc(chLabel(ei.ch)) + ' · ' + esc(s.catName || s.key) + ' · 저장 ' + esc(shortDate(new Date(s.at).toISOString())) + (s.week ? ' · ' + esc(s.week) + ' 문법' : '')
         + (isNew ? ' · <b class="sv-new">새 측정 주</b>' : '') + chg + '</span>'
         + (nowParts.length ? '<span class="sv-now">저장할 때 → 지금: ' + esc(nowParts.join(' · ')) + '</span>' : '')
+        + wkLine
         + '</div>'
         + '<span class="sv-acts"><button type="button" data-act="copy-saved" data-i="' + i + '">복사</button>'
         + '<button type="button" data-act="del-saved" data-i="' + i + '">지우기</button></span></li>';
     }).join('');
     var anyNew = state.saved.some(function (s) { return s.week && freshWeek && s.week !== freshWeek; });
     return '<section class="saved' + (anyNew || state.lifespanFresh ? ' fresh' : '') + '" id="saved" aria-label="내 제목 유통기한">'
-      + '<div class="saved-head"><p class="kicker">내 제목 유통기한 — 저장 <b>' + state.saved.length + '</b>개' + ((anyNew || state.lifespanFresh) ? ' · 새 측정 주 반영' : '') + '</p>'
-      + '<button type="button" class="rbtn" data-act="expiry-ics">만료 알림 캘린더 (.ics)</button></div>'
+      + '<div class="saved-head"><p class="kicker">내 제목 유통기한 · 주간 생존 점검 — 저장 <b>' + state.saved.length + '</b>개' + ((anyNew || state.lifespanFresh) ? ' · 새 측정 주 반영' : '') + '</p>'
+      + '<span class="saved-btns"><button type="button" class="rbtn" data-act="weekly-ics">주간 점검 알림 (.ics)</button><button type="button" class="rbtn" data-act="expiry-ics">만료 알림 캘린더 (.ics)</button></span></div>'
       + (state.lifespanFresh ? '<p class="saved-fresh">새 측정 주 <b>' + esc(freshWeek) + '</b>이 열렸습니다' + (state.lifespanPrevWeek ? ' (지난번 ' + esc(state.lifespanPrevWeek) + ')' : '') + ' — 저장해 둔 제목의 1주 생존율과 유통기한을 다시 계산했습니다.</p>' : '')
       + (state.saved.length ? '<ul>' + items + '</ul>'
-        : '<p class="saved-empty">아직 저장한 제목이 없습니다 — 위 제목 3안의 <b>제목 저장</b>을 누르면 여기에 유통기한 D-Day가 쌓이고, <b>만료 알림 캘린더(.ics)</b>로 유통기한 당일 아침 알림을 받을 수 있습니다.</p>')
-      + '<p class="saved-note">새 측정 주가 열리면 <code>/data/lifespan.json</code>을 다시 읽어(no-store) 마지막으로 본 측정 주(localStorage)와 비교하고, 저장한 제목의 생존율이 바뀌면 여기에서 다시 계산합니다 · 지금 반영된 측정 주 <b>' + esc(freshWeek || "—") + '</b></p>'
+        : '<p class="saved-empty">아직 저장한 제목이 없습니다 — 위 제목 3안의 <b>제목 저장</b>을 누르면 여기에 유통기한 D-Day와 <b>주간 생존 점검</b>이 쌓이고, <b>만료 알림 캘린더(.ics)</b>·<b>주간 점검 알림(.ics)</b>로 알림을 받을 수 있습니다.</p>')
+      + '<p class="saved-note">새 측정 주가 열리면 <code>/data/lifespan.json</code>을 다시 읽어(no-store) 마지막으로 본 측정 주(localStorage)와 비교하고, 저장한 제목의 생존율이 바뀌면 여기에서 <b>주간 점검</b>을 다시 계산합니다 · 이번 측정 주 <b>' + esc(freshWeek || "—") + '</b> · 다음 새 측정 주 ' + esc(nextMeasure().iso) + '까지 D-' + nextMeasure().d + ' (매주 월요일 09:10 자동 갱신)</p>'
       + '</section>';
   }
 
@@ -1286,7 +1405,7 @@
       return '<article class="idea" data-i="' + i + '">'
         + '<span class="idea-no" aria-hidden="true">' + roman[i] + '</span>'
         + '<h3 class="idea-title">' + esc(it.title) + '</h3>'
-        + '<div class="stamp-row">' + stampHTML(lp, { ch: ch }) + '</div>'
+        + '<div class="stamp-row">' + stampHTML(lp, { ch: ch, href: lifeURL(it.title, ch) }) + '</div>'
         + '<p class="idea-gram">' + (it.sug ? '<span class="gchip sug-badge">사람 검색어 결합</span>' : '') + '<span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
         + (ex ? '<details class="idea-ex"><summary><span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote></details>' : '')
         + '<div class="idea-acts">'
@@ -1360,7 +1479,7 @@
       + '<div><dt>걸린 문법</dt><dd class="rc-chips">' + chips + '</dd></div>'
       + '<div><dt>1주 생존</dt><dd><b class="rc-big">' + cp + '%</b> <span class="life-grade lg-' + gc + '">' + lifeGrade(cp) + '</span> <span class="rc-dim">' + t.length + '자</span></dd></div>'
       + '<div><dt>예상 수명</dt><dd><b class="rc-big">' + lifeDaysOf(cp) + '일</b></dd></div>'
-      + '<div class="rc-stamprow"><dt>유통기한</dt><dd>' + stampHTML(cp, { ch: ch, noSide: true }) + '</dd></div>'
+      + '<div class="rc-stamprow"><dt>유통기한</dt><dd>' + stampHTML(cp, { ch: ch, noSide: true, href: lifeURL(t, ch) }) + '</dd></div>'
       + '</dl>'
       + '<div class="rc-alts"><p class="rc-alts-h">같은 제목, 올릴 곳만 바꾸면 —</p><ul>'
       + chChips().map(function (x) {
@@ -1396,7 +1515,7 @@
         return '<li><span class="rw-pct">' + x.pct + '% · ' + lifeDaysOf(x.pct) + '일</span><span class="rw-title">' + esc(x.title) + '</span><span class="rw-note">' + esc(x.label) + ' · ' + esc(x.note) + '</span><button type="button" class="rbtn" data-act="copy-text" data-text="' + esc(x.title) + '">복사</button></li>';
       }).join('') + '</ol></div>';
     }
-    out += '<div class="report-acts"><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">검사 결과 링크 복사</button><span class="report-note">검사서는 1080×1350 이미지 · 링크를 열면 같은 제목의 수명 검사가 바로 열립니다</span></div>';
+    out += '<div class="report-acts"><a class="rbtn rbtn-go" href="' + esc(lifeURL(t, ch)) + '" target="_blank" rel="noopener">생존 확인서 열기 ↗</a><button type="button" class="rbtn" data-act="report">수명 검사서 PNG</button><button type="button" class="rbtn" data-act="report-link">생존 확인서 링크 복사</button><span class="report-note">확인서는 5주 수명 시계·같은 문법 실제 장수 제목·한 단어 교체안을 담은 고유 링크(/life/?t=…) · 검사서는 1080×1350 이미지</span></div>';
     return out;
   }
 
@@ -1411,12 +1530,12 @@
       + '<div id="sug" class="sug" aria-live="polite">' + sugHTML() + '</div>'
       + channelHTML()
       + '<div id="ideas" class="ideas">' + ideasHTML() + '</div>'
-      + '<p class="lab-note">제목 3안은 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. <b>유통기한 도장</b>은 제목의 문법·길이와 고른 <b>올릴 곳</b>을 수명 모델(측정 주 ' + (l && l.weeks ? l.weeks.length : '—') + '개 · 직전 주 제목 ' + (l ? fmtN(l.pool.prev) : '—') + '개로 적합)에 넣어 오늘 발행 기준 예상 수명과 유통기한을 계산한 값입니다. 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 GenRank.com 응답에서 계산했고, 아래 <b>사람 검색어</b>는 네이버 자동완성의 실제 검색어(GenRank 데이터가 아닌 다른 데이터)입니다.</p>'
+      + '<p class="lab-note">제목 3안은 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. <b>유통기한 도장</b>은 제목의 문법·길이와 고른 <b>올릴 곳</b>을 수명 모델(측정 주 ' + (l && l.weeks ? l.weeks.length : '—') + '개 · 직전 주 제목 ' + (l ? fmtN(l.pool.prev) : '—') + '개로 적합)에 넣어 오늘 발행 기준 예상 수명과 유통기한을 계산한 값입니다. <b>도장을 누르면 그 제목의 <a href="/life/?t=' + encodeURIComponent(state.ideas[0] ? state.ideas[0].title : '') + '" target="_blank" rel="noopener">제목 생존 확인서</a></b>가 열립니다(5주 수명 시계·같은 문법 실제 장수 제목·한 단어 교체안). 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 GenRank.com 응답에서 계산했고, 아래 <b>사람 검색어</b>는 네이버 자동완성의 실제 검색어(GenRank 데이터가 아닌 다른 데이터)입니다.</p>'
       + '<div class="checker"><label for="myTitle">내 제목 인용 영수증 — 제목을 넣으면 유통기한이 찍힙니다</label>'
       + '<input id="myTitle" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요 — 인용 영수증이 찍힙니다" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'
       + '<canvas id="reportCanvas" width="1080" height="1350" hidden aria-hidden="true"></canvas>'
-      + '<p class="revisit-line">제목을 <b>저장</b>해 두면 위 <b>내 제목 유통기한</b>에 D-Day가 쌓이고, ' + esc(nextMeasureText()) + ' 새 측정 주가 열리면 자동으로 다시 계산합니다. 만료일 알림은 <a href="#saved">만료 알림 캘린더(.ics)</a>로 · 매주 일요일 09:00 KST <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a>'
+      + '<p class="revisit-line">제목을 <b>저장</b>해 두면 위 <b>내 제목 유통기한</b>에 D-Day가 쌓이고, 매주 월요일 09:10 새 측정 주가 들어오면 <b>주간 생존 점검</b>(내 제목 예상 생존율 vs 이번 주 실제 생존율)을 다시 계산합니다. 만료일 알림은 <a href="#saved">만료 알림 캘린더(.ics)</a> · 매주 월요일 점검은 <a href="#saved">주간 점검 알림(.ics)</a> · 매주 일요일 09:00 KST <a href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 캘린더 구독</a> · <a href="/feed.ics">feed.ics 내려받기</a> · <a href="/feed.xml">주간 부고·장수 리포트 RSS</a>'
       + (l && l.index && l.index.length > 1 ? ' · 이번 호 제목 수명 지수 <b>' + l.index[l.index.length - 1].pct + '%</b>(지난 호 ' + l.index[l.index.length - 2].pct + '%)' : '') + '</p>'
       + '</section>';
   }
@@ -1620,6 +1739,7 @@
       persistSaved(); render();
     }
     else if (act === "expiry-ics") { icsExpiry(); }
+    else if (act === "weekly-ics") { icsWeekly(); }
     else if (act === "copy-saved") { if (state.saved[i]) copyText(state.saved[i].title); }
     else if (act === "del-saved") { state.saved.splice(i, 1); persistSaved(); render(); toast("지웠습니다"); }
     else if (act === "reroll") {
