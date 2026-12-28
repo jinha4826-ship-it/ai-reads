@@ -191,7 +191,7 @@ def make_design_page(week):
 <link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/responsive.css"></head><body><div class="wrap">
 <header class="mast"><div class="mast-row"><span class="mast-kicker">AI가 인용한 제목 · 디자인 사양</span><span class="mast-date">%(week)s 주간</span></div>
 <h1 class="nameplate">디자인 사양</h1><p class="tagline">활판 인쇄(letterpress) <em>주간 인용 제목지</em> — 색 5개, 글꼴 3계열, 1px 규칙선, 375·480·900·1180px.</p>
-<div class="weekline">적용 화면: <a href="/">첫 화면</a> · <a href="/life/?t=2026%20%EB%8D%B0%EC%9D%B4%ED%8C%85%20%EC%95%B1%20%EC%B6%94%EC%B2%9C%20TOP%205">/life/ 제목 생존 확인서</a> · <a href="/c/software-social-dating/">/c/software-social-dating/</a> · <a href="/q/dating-apps-ko/">/q/dating-apps-ko/</a></div></header>
+<div class="weekline">적용 화면: <a href="/">첫 화면</a> · <a href="/life/?t=2026%%20%%EB%%8D%%B0%%EC%%9D%%B4%%ED%%8C%%85%%20%%EC%%95%%B1%%20%%EC%%B6%%94%%EC%%B2%%9C%%20TOP%%205">/life/ 제목 생존 확인서</a> · <a href="/c/software-social-dating/">/c/software-social-dating/</a> · <a href="/q/dating-apps-ko/">/q/dating-apps-ko/</a></div></header>
 <main class="result"><section class="hero"><p class="kicker">01 — 색 (5색)</p><h2 class="sec-title">색</h2><div class="ds-grid">%(sw)s</div>
 <p class="hero-lede">보라·파랑 그라데이션 없음 · 이모지 아이콘 없음 · 한쪽에 색 띠를 두른 카드 없음 · 빛나는 유리 상자 없음 · 똑같은 카드 격자 대신 규칙선과 여백.</p></section>
 <section class="gram"><p class="kicker">02 — 글꼴 (3계열)</p><h2 class="sec-title">글꼴</h2>

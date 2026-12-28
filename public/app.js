@@ -446,7 +446,7 @@
     var ex = expiryISO(p); if (!ex) return "";
     var days = lifeDaysOf(p);
     var chNote = opts.ch ? ' · ' + chLabel(opts.ch) : '';
-    var inner = '<span class="stamp-k">AI 인용 유통기한' + esc(chNote) + (opts.href ? ' · 확인서↗' : '') + '</span><b class="stamp-d">' + esc(ex) + '</b>';
+    var inner = '<span class="stamp-k">AI 인용 유통기한' + esc(chNote) + (opts.href ? '↗' : '') + '</span><b class="stamp-d">' + esc(ex) + '</b>';
     var stamp = opts.href
       ? '<a class="stamp stamp-link" href="' + esc(opts.href) + '" target="_blank" rel="noopener" title="누르면 이 제목의 제목 생존 확인서(5주 수명 시계·실제 장수 사례)가 열립니다">' + inner + '</a>'
       : '<span class="stamp" title="오늘 발행하면 예상 유통기한 — 1주 생존율을 7/(1-p)일로 환산">' + inner + '</span>';
