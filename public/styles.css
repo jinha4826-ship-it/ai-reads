@@ -55,6 +55,8 @@ em { font-style: normal; }
 .nethelp ul { margin: 8px 0 0; padding-left: 20px; color: #3a342a; }
 .nethelp li { margin: 4px 0; }
 .nethelp-src { margin: 6px 0 0; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+.foot-net { margin: 10px 0 0; padding-top: 8px; border-top: 1px solid var(--rule-2); font-size: 12px; line-height: 1.55; color: var(--muted); word-break: keep-all; }
+.foot-net b { color: var(--ink); font-weight: 600; }
 
 /* ───────── 카테고리 고르기 ───────── */
 .picker { margin: 14px 0 4px; display: flex; flex-direction: column; gap: 9px; }
@@ -442,7 +444,8 @@ section { margin: 0 0 30px; }
 .death-h { margin: 0 0 6px; font-size: 13px; line-height: 1.5; color: #2c2820; }
 .death-t { display: inline-block; background: var(--ink); color: var(--paper); font-family: var(--mono); font-size: 10.5px; letter-spacing: .08em; padding: 2px 7px 1px; margin-right: 7px; vertical-align: 1px; }
 .forecast { margin: 0 0 14px; padding: 8px 10px 6px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
-.forecast b { color: var(--red); font-family: var(--mono); font-weight: 700; }
+.forecast b:not(.death-t) { color: var(--red); font-family: var(--mono); font-weight: 700; }
+.forecast .death-t { color: var(--paper); font-family: var(--mono); }
 .death-bars { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 18px; }
 .death-bars li { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "w bar pct" "w bar n"; align-items: center; gap: 0 6px; }
 .dc-w { grid-area: w; font-family: var(--mono); font-size: 11px; font-weight: 600; }
