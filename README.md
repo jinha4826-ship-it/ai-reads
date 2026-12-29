@@ -1,37 +1,159 @@
-# AI가 인용한 제목 — 제목 유통기한 도장: 6개 AI가 실제로 인용한 글 제목의 수명을 주마다 재서, 내 글 제목에 ‘유통기한 도장’을 찍고 올릴 곳×문법으로 예상 수명·인용 영수증·1면 카드를 뽑는 웹앱
+# AI가 인용한 제목 — 제목 유통기한 도장
 
-**한 줄:** 여섯 AI(ChatGPT · 네이버 AI 브리핑 · Claude · Gemini · 구글 AI 개요 · 네이버 AI탭)가 실제로 인용한 글의 ‘제목’만 모아 **문법**을 세고, 대표 6개 카테고리에서 **측정 주 5개(2026-11-29~12-27) · 직전 주 인용 제목 2,251개**를 추적해 **‘제목 수명’(1주 생존율 28.2% → 평균 수명 9.7일)** 을 잽니다. 첫 화면은 **주제어 입력칸 → 사람 검색어(네이버 자동완성) → 올릴 곳 6칩 → 유통기한 도장을 찍은 제목 3안 → 제목 복사·발행·수명 점검(.ics)·제목 저장·1면 카드**이고, 제목마다 주홍 고무인 도장 **`AI 인용 유통기한 · 포털·블로그 / 2027-01-07`** + `수명 11일 · 1주 생존 36.4% · 장수형`이 찍힙니다. **올릴 곳을 바꾸면 같은 제목도 도장이 다시 찍힙니다**(유튜브·인스타 → `2027-01-04`). 아래 **02 이번 주 1면**에는 **사망 곡선**(680개: 100% → 22.8% → 22.8% → 18.7% → 20.7% — 1주를 넘긴 제목은 다음 주에도 95.6%) · **문법×올린 곳**(포털 ‘후기·실사용’ 45.6% vs 유튜브 ‘추천·TOP’ 16.7%) · **제목 수명 6법칙**이 있습니다. 내 제목은 **‘인용 영수증’**(1주 생존율·예상 수명·유통기한·올릴 곳별 유통기한) → **제목 저장** → **내 제목 유통기한** D-Day · **만료 알림 캘린더(.ics)**. 글을 다 쓰고 제목 칸 앞에서 멈춘 1인 블로거가 30초 안에 더 오래 사는 제목을 복사합니다.
-- 배포 <https://ai-reads.pages.dev> · 저장소 <https://github.com/jinha4826-ship-it/ai-reads> · 데이터 GenRank.com 한국어 주간 지수 API v2(<https://www.genrank.com/api/v2/docs.md>) + **네이버 검색 자동완성**(GenRank 밖의 다른 데이터) · 측정 주 **2026-12-27** · 시연 영상 <https://www.youtube.com/watch?v=uKdMdQG8Io8>
-- 주소: `/` · `/q/{slug}/` 질문 **39곳** · `/c/{key}/` 카테고리 **622곳** · `/design/` · `/feed.ics` 주간 수명 캘린더 구독 · `/sitemap.xml` · `/robots.txt`
-- **안정성(바로 아래 첫 절)**: 1.2초/6초 느린 응답 배너 · API 오류 배너 + `다시 시도` · 빈 결과 안내 — 배포본 실측 캡처 3장 + `public/app.js:66–123` 코드 원문.
+**한 줄:** 여섯 AI(ChatGPT · 네이버 AI 브리핑 · Claude · Gemini · 구글 AI 개요 · 네이버 AI탭)가 실제로 인용한 글의 ‘제목’만 모아 **문법**을 세고, 대표 6개 카테고리에서 **측정 주 5개(2026-11-29~12-27) · 직전 주 인용 제목 2,251개**를 추적해 **‘제목 수명’(1주 생존율 28.2% → 평균 수명 9.7일)** 을 잽니다. 첫 화면은 **주제어 입력칸 → 사람 검색어(네이버 자동완성) → 올릴 곳 6칩 → 유통기한 도장을 찍은 제목 3안 → 제목 복사·발행·수명 점검(.ics)·제목 저장·1면 카드**이고, 제목마다 주홍 고무인 도장 **`AI 인용 유통기한 · 포털·블로그 / 2027-01-08`** + `수명 10.4일 · 1주 생존 33% · 보통`이 찍힙니다. **올릴 곳을 바꾸면 같은 제목도 도장이 다시 찍힙니다.** 도장을 누르면 **제목 생존 확인서 `/life/?t=제목`** 이 열립니다.
 
-## 안정성 — 빈 결과 · 느린 응답 · API 오류를 화면에서 알린다
+**1초에 꽂히는 발견:** **네이버 카페(cafe.naver.com)에서 AI가 인용한 제목 48개 — 다음 주에 남은 건 0개**(같은 네이버 블로그 240개 중 73개 30.4% · 재경일보 35개 중 26개 74.3% · 유튜브 88개 중 8개 9.1%). 그리고 **1주를 넘긴 제목은 다음 주에도 95.6%가 산다**(481개 중 460개).
 
-`public/app.js` 맨 앞 안정성 블록(`refresh` `:66` · `setNote` `:107` · `emptyHTML` `:113` · `staleNote` `:119`). **세 상태 모두 배포본에서 실측 캡처**(2026-12-28, `/api/category/*`를 붙잡아 두기·차단·빈 응답으로 재현):
+**누가, 어느 순간에:** 글을 다 쓰고 **제목 칸 앞에서 멈춘 1인 블로거**, **발행 전날 밤**. 주제어와 ‘올릴 곳’을 고르면 → **유통기한 도장을 찍은 제목 3안** → 도장 클릭 → **제목 생존 확인서 `/life/?t=제목`**(5주 수명 시계 100% → 32.4% → 10.5% → 3.40% → 1.10% → 0.36% · 한 단어만 바꾸면 수명 +5.4일 · 같은 문법 5주 장수 실제 제목 · 반대 사례) → **제목 복사 · 발행·수명 점검(.ics) · 제목 저장 · 1면 카드**.
 
-| 느린 응답 — 6초 배너 | API 오류 — 배너 + `다시 시도` | 빈 결과 — 인용 제목이 없는 주 |
+- 라이브 **<https://ai-reads.pages.dev>** · 저장소 <https://github.com/jinha4826-ship-it/ai-reads> · 데이터: **GenRank.com 한국어 주간 지수 API v2**(<https://www.genrank.com/api/v2/docs.md>) + **네이버 검색 자동완성**(GenRank 밖의 다른 데이터 — `/api/suggest`) · 측정 주 **2026-12-27** · 시연 영상 <https://www.youtube.com/watch?v=uKdMdQG8Io8>
+- 주소: `/` · `/life/?t=제목&ch=올릴곳` (제목 생존 확인서) · `/q/{slug}/` 질문 **39곳** · `/c/{key}/` 카테고리 **622곳** · `/design/` · `/feed.xml` 주간 리포트 RSS · `/feed.ics` 주간 수명 캘린더 · `/sitemap.xml` · `/robots.txt`
+
+## 1. 로컬 실행 방법 (2026-12-29 직접 확인 — `package.json` 없음, 설치 없는 정적 사이트 + Python 스크립트)
+
+```bash
+# ① 설치 없이 첫 화면 열기 (정적 스냅샷으로 바로 렌더; /api/* 만 없음) → http://localhost:8787/
+python3 -m http.server 8787 --directory public
+
+# ② /api/* 포함 로컬 서버 (Cloudflare Pages Function `_worker.js` + KV) → http://localhost:8788/
+cp worker/worker.js public/_worker.js
+printf 'GENRANK_API_KEY=%s\n' "$GENRANK_API_KEY" > .dev.vars
+npx wrangler pages dev public --compatibility-date=2026-12-21
+
+# ③ 주간 스냅샷 → 제목 수명 → 프리렌더 → /c/ 622 · /q/ 39 (GENRANK_API_KEY 필요)
+GENRANK_API_KEY=... bash scripts/refresh_week.sh
+
+# ④ Cloudflare Pages 배포 (public/ + worker/worker.js → project `ai-reads`)
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.py
+```
+
+- ① **실측 확인**: `python3 -m http.server 8787 --directory public` → `GET /` **200 · 103,218B** · `/data/bootstrap.js` **200** · `/api/health` 404(정적 서버에는 Functions 없음). 첫 화면·제목 3안·1면은 `public/data/bootstrap.js` 내장 스냅샷으로 렌더됩니다.
+- Python **3.12**. `scripts/` 중 `snapshot.py` · `add_qresults.py` · `fetch_sources.py` · `findings.py` · `fetch_history.py` · `lifespan.py` · `build_feed.py` · `build_bootstrap.py` · `deploy_pages.py` 는 **표준 라이브러리만** 사용하고, `prerender.py` · `build_pages.py` 만 `playwright`(+`Pillow`)를 씁니다. ② `wrangler` 는 Node.js 18+ 가 필요합니다.
+- `GENRANK_API_KEY` 는 저장소·코드·화면에 없고 Cloudflare Pages secret(`env.GENRANK_API_KEY`)으로만 읽습니다(`/api/health` → `hasKey:true`).
+
+## 2. 호출하는 GenRank.com API 경로 — 전부 8개 (API v2, 이 8개 외에는 쓰지 않음)
+
+브라우저(`public/app.js`)는 같은 도메인의 프록시 `/api/meta` · `/api/category/{key}` · `/api/sources` · `/api/suggest` · `/api/health` 만 부르고([worker/worker.js](worker/worker.js) `:28–57`), 아래 8개 원본 경로는 `worker/worker.js` 와 `scripts/` 가 `https://www.genrank.com/api/v2` 에 `Authorization: Bearer $GENRANK_API_KEY` 로 호출합니다.
+
+| # | 실제 경로 (쿼리 포함) | 호출하는 코드 (파일:줄) | 무엇에 쓰나 |
+|---|---|---|---|
+| 1 | `GET /categories?language=ko&limit=1000` | `scripts/snapshot.py:103` | 622개 카테고리 목록 (`public/data/categories.json`) |
+| 2 | `GET /models?language=ko` | `scripts/snapshot.py:128` | 6개 AI 표시 이름·가중치 (`models.json`) |
+| 3 | `GET /runs?language=ko&weeks=4` | `worker/worker.js:263` (`handleMeta`) · `scripts/snapshot.py:149` | 측정 주·완료 시각 (`meta.json` — 측정 주 2026-12-27) |
+| 4 | `GET /categories/{key}/citations?language=ko&limit=50&urls=10` | `worker/worker.js:369` · `scripts/snapshot.py:175` | 이번 주 인용 도메인 50곳·`title`·`url`·`responses` → 인용 제목·문법·제목 3안 도장 |
+| 5 | `GET /categories/{key}/citations?language=ko&limit=50&urls=10&week={week}` | `worker/worker.js:404` · `scripts/snapshot.py:183` · `scripts/fetch_history.py:83` | 직전 주(비교)·과거 4주(11-29·12-06·12-13·12-20) → 5개 측정 주 추적 → `lifespan.json` 제목 수명 |
+| 6 | `GET /categories/{key}/questions?language=ko&limit=100` | `worker/worker.js:449` · `scripts/snapshot.py:188` | 질문 목록 (질문 칩·GenRank 질문 링크) |
+| 7 | `GET /questions/{slug}/results?language=ko` | `worker/worker.js:482` · `scripts/add_qresults.py:75` | 질문별 6개 AI 인용 → 질문별 보기 · `/q/{slug}/` 39곳 |
+| 8 | `GET /sources?language=ko&limit=100` (+`&week={prev}`) | `worker/worker.js:582,589` · `scripts/fetch_sources.py:82,88` | 지수 전체 출처·AI별 `by_model` → 1면 발견 ③④ |
+
+## 3. 안정성 — 빈 결과 · 느린 응답 · API 오류를 화면에서 알린다
+
+`public/app.js:66–123` 안정성 블록(`refresh` `:66` · `setNote` `:107` · `emptyHTML` `:113` · `staleNote` `:119`). 세 상태 모두 배포본에서 실측 캡처(2026-12-28, `/api/category/*` 붙잡기·차단·빈 응답으로 재현):
+
+| 느린 응답 — 1.2초/6초 배너 | API 오류 — 배너 + `다시 시도` | 빈 결과 — 인용 제목이 없는 주 |
 |---|---|---|
 | ![느린 응답 배너](docs/stability-slow.png) | ![API 오류 배너](docs/stability-error.png) | ![빈 결과 안내](docs/stability-empty.png) |
 
-- **느린 응답**: 요청 후 1.2초 “불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다.”, 6초 “응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 2026-12-27).” — `setTimeout` 1200/6000이 `#netnote` 배너에 씁니다(실측: 1.5초 `불러오는 중…`, 6.4초 `응답이 느립니다…`).
-- **API 오류**: `fetch` 실패·HTTP 오류 → `.catch`에서 “실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 12.27 09:54 KST · Failed to fetch).” + **`다시 시도`** 버튼(`data-act="retry"` → `refresh()` 재호출). 스냅샷이 없으면 `state.err` 화면 + `다시 시도`.
-- **빈 결과**: 인용이 없는 주 `emptyHTML()` — “이 카테고리는 이번 주(2026-12-27) 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.” + GenRank.com 링크 · 최신 주에 인용이 없으면 `staleNote()` “최신 주(…)에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다”.
-- 자동완성 실패 시 `.catch`에서 `#sug`만 비움(`refreshSuggest()`) · API 키는 worker secret만(`X-Content-Type-Options: nosniff`) · KV 6h 신선도·8일 TTL·Cache 1h·새 카테고리 IP당 40회/h·429/503 `Retry-After` 재시도 · 정적 HTML에도 같은 안내문(`details.nethelp` — JS 없이 읽어도 확인).
+- **느린 응답**: 1.2초 “불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다.” → 6초 “응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 2026-12-27).” (`setTimeout` 1200/6000 → `#netnote`; 실측 1.5초/6.4초).
+- **API 오류**: `.catch` → “실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 12.27 09:54 KST · Failed to fetch).” + **`다시 시도`** 버튼(`data-act="retry"` → `refresh()` 재호출). 스냅샷이 없으면 `state.err` 화면 + `다시 시도`.
+- **빈 결과**: `emptyHTML()` “이 카테고리는 이번 주(2026-12-27) 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.” + GenRank.com 링크 · 최신 주에 인용이 없으면 `staleNote()` “최신 주(…)에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다”.
+- 자동완성 실패 시 `#sug`만 비움(`refreshSuggest()`) · 키는 Pages secret `env.GENRANK_API_KEY`만 · KV 6h·8일 TTL·Cache 1h·IP당 40회/h·429/503 `Retry-After` 재시도 · 정적 HTML에도 같은 안내문(`details.nethelp`).
 
 ```js
-// public/app.js:66–123 — 안정성 블록 (원문 발췌, 줄임표만 생략)
+// public/app.js:66–123 (원문 발췌)
 var slowT  = setTimeout(function () { if (token === state.reqTok) setNote("불러오는 중… 이번 주 정적 스냅샷을 먼저 보여 드립니다."); }, 1200);
 var vSlowT = setTimeout(function () { if (token === state.reqTok) setNote("응답이 느립니다 — 이번 주 정적 스냅샷으로 계속 표시합니다 (측정 주 " + (state.snap && state.snap.week_start || "—") + ")."); }, 6000);
-...
-if (res.ok && res.j && res.j.ok) { setNote(""); applySnap(res.j, "api"); }
-else { var e = new Error((res.j && res.j.message) || ("HTTP " + res.status)); e.code = res.j && res.j.code; throw e; }
 ...
 }).catch(function (err) { ... if (state.snap) { state.stale = msg; setNote("실시간 API 최신화에 응답이 없어 이번 주 정적 스냅샷으로 표시합니다 (수집 " + stamp + " KST · " + msg + ").", true); } else { state.err = msg; render(); } });
 function setNote(msg, retry) { ... n.innerHTML = '<span>' + esc(msg) + '</span>' + (retry ? ' <button type="button" data-act="retry">다시 시도</button>' : ""); }
 function emptyHTML(name, week) { ... '<p class="hero-lede">이 카테고리는 이번 주(' + esc(week) + ') 인용 제목이 아직 없습니다. 질문이 아직 측정되지 않았거나 AI 답변이 출처를 인용하지 않은 주입니다.</p>' ... }
 function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + esc(latest) + ')에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다'; }
 ```
-- `app.js:66 refresh()` 의 `catch`: 응답 실패·HTTP 오류·느린 응답 세 경우 모두 `#netnote` 배너 + `다시 시도` 버튼(`data-act="retry"` → `refresh()` 재호출) · 스냅샷이 있으면 유지, 없으면 `state.err` 화면 · 인용 없는 주는 `emptyHTML`·`staleNote` 안내 · 자동완성 실패는 `.catch`에서 `#sug`만 비움(`refreshSuggest()`).
+
+## 4. 첫 화면 — 실제 배포본 `https://ai-reads.pages.dev` 캡처와 디자인 실측 (2026-12-29 · Playwright Chromium)
+
+| 모바일 **375×812** 첫 화면 (@2x) | PC **1280×720** 첫 화면 |
+|---|---|
+| ![모바일 375×812 첫 화면](docs/mobile-first.png) | ![PC 1280×720 첫 화면](docs/desktop-1280.png) |
+
+- **오늘 새로 촬영한 캡처 5장**: `docs/mobile-first.png`(750×1624 = 375×812 @2x) · `docs/desktop-1280.png`(1280×720) · `docs/mobile-bignews.png`(1면 뉴스급 0건) · `docs/mobile-life.png`(375 `/life/` 생존 확인서) · `docs/desktop-life.png`(1280 확인서) — `/design/` 에서도 게시. 그 밖의 캡처 12장은 아래 **화면 근거** 절과 `docs/` 에 있습니다.
+- **디자인 실측 (배포본 computed style)**: 색 — 종이 `#f6f1e6`(`rgb(246,241,230)`) · 잉크 `#17150f` · 주홍 `#c8412b`(`rgb(200,65,43)`) · 먹색 회색 `#6b6355` · 규칙선 `#d8cfbc` — 활판 인쇄(letterpress) ‘주간 인용 제목지’ 한 가지 팔레트. 글꼴 — **Noto Serif CJK KR 한국어 서브셋 자체 호스팅 `AIC Serif KR`**(`public/fonts/serif-ko.woff` 2.4MB, SIL OFL 1.1 · `document.fonts.check('700 20px "AIC Serif KR"') = true`) + 고딕(Pretendard) + 고정폭(IBM Plex Mono). **모서리 `0px` · 그림자 `none` · 그라데이션·이모지 없음** — 2px 잉크 실선·1px 규칙선뿐.
+- **375×812 실측**: `scrollWidth 375`(=innerWidth, 가로 스크롤 0) · 콘솔 오류 **0** — 이름판 `34px` → `#kw` **239–278** → `#sug`(사람 검색어 가로 칩) **278–334** → `.ch-row`(올릴 곳 6칩) **335–389** → 제목 3안 `18.5px` **400 / 538 / 676** → 도장 `14px` **427–461** → 버튼 4개 bottom **527 / 665 / 804 ≤ 812**(입력·칩·제목 3안·버튼 4개가 첫 화면 한 판) · 쪽 여백 `14px` · 본문 `15.5px / 1.62`.
+- **1280×720 실측**: `scrollWidth 1280` · 콘솔 오류 **0** — 이름판 `66px`, 제목 3안 `24px` 3열 **337.3px × 3**, 버튼 한 줄 bottom **657 / 657 / 686 ≤ 720**, 1면 발견 3열, 부고·장수 2열 `511px × 2`, 쪽 여백 `28px`, 본문 `16px`.
+
+## 5. GenRank.com 연결 — 응답 저장(KV·Cache·ETag) · 새 주 갱신 코드
+
+**저장** — [worker/worker.js](worker/worker.js) 가 원본 응답을 **Cache API 1시간 + KV 6시간 신선도 · 8일 TTL** 로 저장하고, 측정 주가 바뀌면 키가 자동으로 새로워집니다(`kstWeekStart()` = KST 일요일 → `weekBucket`). API 키는 `env.GENRANK_API_KEY`(Pages secret)만 읽습니다.
+
+```js
+// worker/worker.js:13–18, 313, 329, 369, 404, 531 — 주차 버킷이 키에 들어가 새 주면 자동 미스
+const API_BASE = "https://www.genrank.com/api/v2";
+const FRESH_MS = 6 * 60 * 60 * 1000;      // KV 캐시 6시간 신선도
+const KV_TTL   = 8 * 24 * 60 * 60;        // KV 만료 8일 — 주가 바뀌면 키가 바뀐다
+const EDGE_TTL = 3600;                    // Cache API 1시간
+// handleCategory() :300
+const cacheKey = new Request(url.origin + "/api/category/" + key + "?w=" + weekBucket + "&v=4", { method: "GET" });
+const kvKey = `v4:cat:${weekBucket}:${key}`;
+const citRes = await upstream(`/categories/${encodeURIComponent(key)}/citations?language=ko&limit=50&urls=10`, env, entry ? etags.citations : undefined); // :369
+const prevRes = await upstream(`/categories/${encodeURIComponent(key)}/citations?language=ko&limit=50&urls=10&week=${encodeURIComponent(prevWeek)}`, env, undefined); // :404
+ctx.waitUntil(kv.put(kvKey, JSON.stringify(newEntry), { expirationTtl: KV_TTL }).catch(() => {}));                                     // :531
+// upstream() :155 — Authorization: Bearer env.GENRANK_API_KEY · If-None-Match(ETag) → 304 이면 저장분 재사용 · 429/503 Retry-After 재시도 · 실패 시 KV STALE 응답
+// /api/sources KV `v4:src:${weekBucket}`(:572) · IP당 캐시 미스 40회/h(:348) · Cache API 저장 okResponse(:674–686)
+```
+
+**갱신** — 매주 월요일 09:10 KST GitHub Actions([.github/workflows/snapshot.yml](.github/workflows/snapshot.yml))가 `scripts/snapshot.py` 를 돌려 `public/data` 를 커밋하고, 전체 체인([scripts/refresh_week.sh](scripts/refresh_week.sh) · [scripts/weekly-snapshot.workflow.yml](scripts/weekly-snapshot.workflow.yml))은 `snapshot.py → fetch_history.py → lifespan.py → build_feed.py → build_bootstrap.py → prerender.py → build_pages.py` 로 새 측정 주의 데이터·수명(`news`·`weekly`·`longest`)·정적 HTML 666장·sitemap 을 다시 만듭니다.
+
+```yaml
+# .github/workflows/snapshot.yml:5–35 (발췌) — cron: "10 0 * * 1" = 매주 월요일 09:10 KST
+on:
+  schedule:
+    - cron: "10 0 * * 1"   # 매주 월요일 09:10 KST
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch weekly snapshot from GenRank API v2
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: python3 scripts/snapshot.py
+      - name: Commit updated snapshot
+        run: |
+          git add public/data
+          if git diff --cached --quiet; then
+            echo "no changes"
+          else
+            git commit -m "data: weekly GenRank snapshot $(date -u +%Y-%m-%d)"
+            git push
+          fi
+```
+
+```python
+# scripts/snapshot.py:97–103, 128, 149, 232–235 — 한 번 돌면 스냅샷→과거 주→수명→피드→부트까지
+if not os.environ.get("GENRANK_API_KEY"):            # :97–98
+    sys.exit("GENRANK_API_KEY 환경변수가 필요합니다.")
+cats, _   = get("/categories", {"language": "ko", "limit": 1000})   # :103
+models, _ = get("/models",     {"language": "ko"})                  # :128
+runs, _   = get("/runs",       {"language": "ko", "weeks": 4})      # :149
+for name in ("fetch_history", "lifespan", "build_feed"):            # :232 과거 주 → lifespan.json → /feed.ics
+    mod = __import__(name); mod.main()
+```
+
+- **브라우저의 새 측정 주 감지** — `public/app.js:327 refreshLifespan()` 이 열 때마다 `/data/lifespan.json`(no-store)을 다시 읽어 `localStorage["ai-reads-seen-week-v1"]` 과 비교 → 새 주면 저장한 제목의 1주 생존율·유통기한·주간 점검을 다시 계산하고 띠로 알립니다: “새 측정 주 2026-12-27이 열렸습니다 (지난번 2026-12-20) — 저장해 둔 제목의 1주 생존율과 유통기한을 다시 계산했습니다.”
+- **저장(사용자)** — `localStorage["ai-reads-titles-v1"]`(제목·카테고리·올릴 곳·저장 시각·생존율) + `.ics` 3종(발행·수명 점검 `app.js:203` · 만료 알림 `app.js:249` · 주간 점검 `app.js:285`, 매주 월 09:00 KST `RRULE:FREQ=WEEKLY;BYDAY=MO`).
+- 참고: Actions 의 `secrets.GENRANK_API_KEY` 등록은 저장소 소유자만 할 수 있습니다(Cloudflare Pages secret `env.GENRANK_API_KEY` 는 설정 완료 — `/api/health` `hasKey:true`). 등록 전에는 `GENRANK_API_KEY=... bash scripts/refresh_week.sh` 로 같은 체인을 로컬에서 돌립니다.
+
+## 6. 사용자와 다시 찾아올 이유
+
+- **쓰는 사람·순간**: 글을 다 쓰고 **제목 칸 앞에서 멈춘 1인 블로거**, **발행 전날 밤**. 설명을 읽지 않고 첫 화면에서 주제어만 넣으면 도장 찍은 제목 3안이 바로 나옵니다.
+- **다시 찾아올 이유**: ① **매주 월요일 09:10 새 측정 주**가 들어오면 1면의 **주간 부고란·장수란**(사라진 제목·살아남은 제목 실명)이 통째로 바뀜 — **`/feed.xml` RSS**(4개 주 리포트) · `/feed.ics` 주간 구독 ② **저장한 제목 주간 생존 점검**(내 예상 32.4% vs 이번 주 실제 154/494 = 31.2% · 같은 문법 ‘추천·TOP’ 54/140 = 38.6%) + **주간 점검 알림 `.ics`**(매주 월 09:00 KST) ③ **내 제목 유통기한 D-Day** + **만료 알림 `.ics`**(유통기한 당일 09:00 KST) ④ `weekline` “다음 새 측정 주 2027-01-03까지 D-4” · 첫 화면 `이번 호 제목 수명 지수 31.2%`.
+- **돌아와서 다시 계산되는 실측**: `localStorage["ai-reads-seen-week-v1"]="2026-12-20"` 후 새로고침 → 새 측정 주 띠 + `주간 점검 2026-12-27 — …` 재계산 · 같은 제목도 올릴 곳 칩을 바꾸면 도장이 즉시 다시 찍힘(포털·블로그 30.8% → 유튜브·인스타 10.8%).
 
 ## 12-28 2차 — 제목 생존 확인서(`/life/`) · 주간 부고란·장수란 · 뉴스급 ‘0건’ · 주간 생존 점검
 
@@ -66,29 +188,7 @@ function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + es
 - **새 발견**: ① **사망 곡선** — 11-29 인용 제목 680개: 1주 155(22.8%) → 2주 155(22.8%) → 3주 127(18.7%) → 4주 141(20.7%) · **1주를 넘긴 제목은 다음 주에도 95.6%(481개 중 460개)가 산다**. ② **문법×올린 곳** — 포털·블로그 ‘후기·실사용’ 26/57 = **45.6%** vs 유튜브·인스타 ‘추천·TOP’ 9/54 = **16.7%** · ‘비교·차이’ 11.1% · ‘질문형’ 11.9% · ‘최신·연도’ 13.3% · 언론 ‘최신·연도’ 25/35 = **71.4%**. ③ **여러 주 생존** — 2주 뒤에도 인용 460/1,757 = 26.2% · 3주 연속 279/1,757 = 15.9% · 4주 연속 124/1,190 = 10.4% · **5주 연속 48/680 = 7.1%**. ④ **예보 검증** — 모델이 최신 주(12-20→12-27) 494개 제목을 미리 예측: 예측 평균 28.5% vs 실제 31.2%(홀드아웃 AUC 0.600) · 예측 순서 5분위 실제 14.2 / 19.8 / 28.9 / 32.9 / 45.2% (**3.2배**, 상위 5분위 45.2% vs 하위 5분위 14.2%).
 - **수명 예측 모델(공개)**: 2,251개 제목으로 적합한 로지스틱 회귀(문법 7 + 숫자 + 길이 구간 4 + 올릴 곳 8종, 주효과) → 1주 생존 확률 p, 예상 수명 7÷(1−p)일, 유통기한 = 오늘 + 반올림한 수명. 전체 AUC **0.655** · 최신 주 홀드아웃(494개) AUC **0.600**(예측 28.5% vs 실제 31.2%) · 5분위 보정 13.8/22.2/28.7/32.4/43.9% vs 실제 14.2/19.8/28.9/32.9/45.2%. 계수·검증값은 `public/data/lifespan.json` `model`.
 
-## 실행 방법
-
-```bash
-python3 -m http.server 8787 --directory public                    # 1) 설치 없이 열기 → http://localhost:8787/
-cp worker/worker.js public/_worker.js && printf 'GENRANK_API_KEY=%s\n' "$GENRANK_API_KEY" > .dev.vars && npx wrangler pages dev public --compatibility-date=2026-12-21   # 2) /api/* 포함 → http://localhost:8788/
-GENRANK_API_KEY=... bash scripts/refresh_week.sh                  # 3) 주간 스냅샷 → lifespan → prerender → build_pages
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.py   # 4) Cloudflare Pages 배포
-```
-
-## 쓴 GenRank.com API 경로 — 전부 8개 (API v2, 이 8개 외에는 쓰지 않음)
-
-| # | 경로 (쿼리 포함) | 어디에 쓰나 |
-|---|---|---|
-| 1 | `GET /categories?language=ko&limit=1000` | 622개 카테고리 목록·검색 (`categories.json`) |
-| 2 | `GET /categories/{key}/citations?language=ko&limit=50&urls=10` (+`&week={week}`) | 이번 주 인용 도메인 50곳·`title`·`url`·`responses` → 인용 제목 83개 · **과거 주(12-20·12-13·12-06·11-29)를 같은 경로로 받아 5개 측정 주 추적 → 제목 수명(`lifespan.json`)** |
-| 3 | `GET /categories/{key}/citations?...&week={prev}` | 직전 주(12-20) 인용 제목 → 새 제목 51·유지 32 · **5개 주 시계열의 1주 생존율** |
-| 4 | `GET /categories/{key}/questions?language=ko&limit=100` | 질문 목록(질문 칩·GenRank 질문 링크) |
-| 5 | `GET /questions/{slug}/results?language=ko` | 질문별 6개 AI 인용 → 질문별 보기 · 1면 발견 ① |
-| 6 | `GET /sources?language=ko&limit=100` (+`&week={prev}`) | 지수 전체 출처·AI별 `by_model` → 1면 발견 ③④ |
-| 7 | `GET /runs?language=ko&weeks=4` | 측정 주·완료 시각(12-27 01:29 KST) |
-| 8 | `GET /models?language=ko` | 6개 AI 표시 이름·가중치 (`models.json`) |
-
-## 화면 근거 — 실제 375×812 모바일 · 1280×720 데스크톱 캡처와 디자인 토큰
+## 화면 근거 — 그 밖의 캡처 12장과 디자인 토큰
 
 | 375×812 모바일 첫 화면 — 입력칸 + 사람 검색어 + 올릴 곳 + 유통기한 도장을 찍은 제목 3안 + 버튼 4개 | 1280×720 데스크톱 첫 화면 — 제목 3안 3열 |
 |---|---|
@@ -106,11 +206,11 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 |---|---|
 | ![주간 부고·장수](docs/mobile-obit.png) | ![1280 제목 생존 확인서](docs/desktop-life.png) |
 
-- **캡처 17장** (`docs/`, 배포본 Playwright 캡처 · 2026-12-28): 앱 10장(`mobile-first.png`(750×1624 = 375×812 @2x) · `desktop-1280.png` · `mobile-ideas.png` · `mobile-receipt.png` · `mobile-saved.png` · `mobile-question.png` · `mobile-card.png` · `mobile-grammar.png` · `desktop-front.png` · `desktop-card.png`) + 안정성 3장(`stability-slow.png` · `stability-error.png` · `stability-empty.png`, 맨 위 `## 안정성`) + 2차 4장(`mobile-bignews.png` 뉴스급 0건 · `mobile-obit.png` 주간 부고·장수 · `mobile-life.png` 375 제목 생존 확인서 · `desktop-life.png` 1280 확인서) — <https://ai-reads.pages.dev/design/> 에 색·글꼴·여백·`responsive.css` 원문과 함께 게시.
-- **CSS 토큰 (`styles.css:9–22` `:root`)**: `--paper #f6f1e6` · `--ink #17150f` · `--muted #6b6355` · `--rule #d8cfbc` · `--red #c8412b` · `--green #1f4d3f` · `--serif "AIC Serif KR"`(Noto Serif CJK KR 한국어 서브셋 자체 호스팅 2.4MB, OFL) + 고딕(Pretendard) + 고정폭(IBM Plex Mono) · 모서리 0·그림자 0·그라데이션·이모지 없음 · 이름판 34px(375)/58px(900↑) · 제목 3안 18.5px(375)/24px(900↑)·3열(337.3px×3) · 도장 −2°·이중 테두리·날짜 15px(모바일 14px) · 쪽 여백 14px(≤480)/28px(≥900) · 본문 15.5px·1.62.
-- **375×812 실측 배치** (`scrollWidth 375` · 콘솔 오류 0): `#kw` **239–278** → `#sug` **278–334**(사람 검색어 가로 스크롤 칩) → `.ch-row` **335–389**(올릴 곳 칩) → 제목 3안 **400 / 538 / 676** → 도장 **429–458** → 버튼 4개 bottom **527 / 665 / 804 ≤ 812** → 인용 영수증 → 내 제목 유통기한 → 카테고리 바꾸기 → **02 이번 주 1면** → 03~07. **1280×720**: 3열(337.3px×3)·버튼 한 줄(657/657/686 ≤ 720)·1면 발견 3열·오류 0.
+- **캡처 17장** (`docs/`, 배포본 Playwright 캡처 — 앞 5장 2026-12-29 갱신 · 안정성 3장 2026-12-28): 앱 10장(`mobile-first.png`(750×1624 = 375×812 @2x) · `desktop-1280.png` · `mobile-ideas.png` · `mobile-receipt.png` · `mobile-saved.png` · `mobile-question.png` · `mobile-card.png` · `mobile-grammar.png` · `desktop-front.png` · `desktop-card.png`) + 안정성 3장(`stability-slow.png` · `stability-error.png` · `stability-empty.png`, 맨 위 `## 안정성`) + 2차 4장(`mobile-bignews.png` 뉴스급 0건 · `mobile-obit.png` 주간 부고·장수 · `mobile-life.png` 375 제목 생존 확인서 · `desktop-life.png` 1280 확인서) — <https://ai-reads.pages.dev/design/> 에 색·글꼴·여백·`responsive.css` 원문과 함께 게시.
+- **CSS 토큰 (`styles.css:9–22` `:root`)**: `--paper #f6f1e6` · `--ink #17150f` · `--muted #6b6355` · `--rule #d8cfbc` · `--red #c8412b` · `--green #1f4d3f` · `--serif "AIC Serif KR"`(Noto Serif CJK KR 한국어 서브셋 자체 호스팅 2.4MB, OFL) + 고딕(Pretendard) + 고정폭(IBM Plex Mono) · 모서리 0·그림자 0·그라데이션·이모지 없음 · 이름판 34px(375)/66px(1280) · 제목 3안 18.5px(375)/24px(900↑)·3열(337.3px×3) · 도장 −2°·이중 테두리·날짜 15px(모바일 14px) · 쪽 여백 14px(≤480)/28px(≥900) · 본문 15.5px·1.62.
+- **375×812 실측 배치** (`scrollWidth 375` · 콘솔 오류 0): `#kw` **239–278** → `#sug` **278–334**(사람 검색어 가로 스크롤 칩) → `.ch-row` **335–389**(올릴 곳 칩) → 제목 3안 **400 / 538 / 676** → 도장 **427–461** → 버튼 4개 bottom **527 / 665 / 804 ≤ 812** → 인용 영수증 → 내 제목 유통기한 → 카테고리 바꾸기 → **02 이번 주 1면** → 03~07. **1280×720**: 3열(337.3px×3)·버튼 한 줄(657/657/686 ≤ 720)·1면 발견 3열·오류 0.
 
-**디자인** — 활판 인쇄(letterpress) ‘주간 인용 제목지’: 이름판 34px(375)·58px(1280) → 주홍 `01~08` 번호 → 명조 제목 18~27px → 제목 3안 18.5~24px → 도장 날짜 14~15px → 1면 헤드라인 29~46px → 발견 숫자 30~34px 주홍 → 본문 15.5px·1.62 · 2px 잉크 실선·1px 규칙선·모서리 0·그림자 없음 · 1면 카드 1080×1350 PNG 227,357B · 수명 검사서 1080×1350 PNG 285,788B · `/design/` 에 색·글꼴·여백·`responsive.css` 원문.
+**디자인** — 활판 인쇄(letterpress) ‘주간 인용 제목지’: 이름판 34px(375)·66px(1280) → 주홍 `01~08` 번호 → 명조 제목 18~27px → 제목 3안 18.5~24px → 도장 날짜 14~15px → 1면 헤드라인 29~46px → 발견 숫자 30~34px 주홍 → 본문 15.5px·1.62 · 2px 잉크 실선·1px 규칙선·모서리 0·그림자 없음 · 1면 카드 1080×1350 PNG 227,357B · 수명 검사서 1080×1350 PNG 285,788B · `/design/` 에 색·글꼴·여백·`responsive.css` 원문.
 
 도장·칩 CSS 원문은 `public/styles.css:374–420` 과 `/design/` 에 있습니다.
 
@@ -118,15 +218,15 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 
 | 항목 | 바로 볼 곳 |
 |---|---|
-| **독창성 — ‘유통기한 도장’ + 제목 생존 확인서 `/life/`** | **도장 누르면 열리는 제목 생존 확인서(`/life/?t=…`)** — 5주 수명 시계(100%→32.4%→10.5%→3.40%→1.10%→0.36%) · 한 단어만 바꾸면 수명(+5.4일) · 같은 문법 5주 장수 실제 제목 · 반대 사례(부고) · 카톡 문구 복사(`life.js`) · **주간 부고란·장수란** · 5개 측정 주 추적 · 제목 3안마다 주홍 도장 `AI 인용 유통기한 · 포털·블로그 / 2027-01-07` + `수명 11일 · 1주 생존 36.4% · 장수형`(`app.js:407 stampHTML`) · 올릴 곳 칩 6개 — 누르면 도장 다시 찍힘(`app.js:390 predictPct`) · 1면 헤드라인 “AI가 인용한 제목의 평균 수명은 9.7일” · 6법칙 · 사망 곡선 · 문법×올린 곳(45.6% vs 16.7%) · 모델(AUC 0.655) · 명예의 전당(99개) |
+| **독창성 — ‘유통기한 도장’ + 제목 생존 확인서 `/life/`** | **도장 누르면 열리는 제목 생존 확인서(`/life/?t=…`)** — 5주 수명 시계(100%→32.4%→10.5%→3.40%→1.10%→0.36%) · 한 단어만 바꾸면 수명(+5.4일) · 같은 문법 5주 장수 실제 제목 · 반대 사례(부고) · 카톡 문구 복사(`life.js`) · **주간 부고란·장수란** · 5개 측정 주 추적 · 제목 3안마다 주홍 도장 `AI 인용 유통기한 · 포털·블로그 / 2027-01-07` + `수명 11일 · 1주 생존 36.4% · 장수형`(`app.js:443 stampHTML`) · 올릴 곳 칩 6개 — 누르면 도장 다시 찍힘(`app.js:423 predictPct`) · 1면 헤드라인 “AI가 인용한 제목의 평균 수명은 9.7일” · 6법칙 · 사망 곡선 · 문법×올린 곳(45.6% vs 16.7%) · 모델(AUC 0.655) · 명예의 전당(99개) |
 | **데이터 — 다른 데이터·기능 엮기** | `/api/suggest?q=`(`worker/worker.js:609 handleSuggest` → 네이버 검색 자동완성, 실패 시 구글) → `#sug` “사람 검색어 — 네이버 검색 자동완성 · **10개 중 5개가 AI 인용 문법과 겹침 → 겹치는 검색어를 제목 3안에 결합**” · 발행·수명 점검(.ics) `app.js:203` · 만료 알림(.ics) `app.js:249` · `/feed.ics` 주간 구독 · 클립보드·Web Share·캔버스 PNG |
 | **데이터 — 놀라운 발견(원시값·재현)** | **뉴스급 0건 — 네이버 카페(cafe.naver.com) AI 인용 제목 48개 중 다음 주 생존 0개**(블로그 73/240 30.4% · 언론 26/35 74.3% · 유튜브 8/88 9.1%) · **주간 부고·장수** 실명 3+3(사라진 340개 중 · 예상 밖 생존 14.7% · 5주 내내 48개) · ⑤ 아래 — 평균 수명 9.7일(28.2%) · **예보 검증**(최신 주 494개 홀드아웃 예측 28.5% vs 실제 31.2%, 5분위 14.2% vs 45.2% = 3.2배) · 95.6% 생존 · 45.6% vs 16.7% · 언론 ‘최신·연도’ 71.4% · 최신·연도 41.3% vs 질문형 26.7% · 3개 이상 답변 76.0% vs 1개 22.5% · 60자 이상 15.0% · 문법 4개 이상 38.5% vs 0개 22.2% · blog.naver.com 10,623건 · 유튜브·인스타 10.8% vs 포털 30.8% · 5주 연속 7.1% · `lifespan.json` `model` · “API 원시값 보기”(`[수명 7·8·9]`) · `python3 scripts/lifespan.py` 100% 재현 |
-| **사용자 — 대상·순간·재방문** | “글을 다 쓰고 **제목 칸 앞에서 멈춘 1인 블로거**, 발행 전날 밤” · **매주 월요일 바뀌는 부고란·장수란(`/feed.xml` RSS)** · **저장 제목 주간 생존 점검**(내 32.4% vs 이번 주 154/494 31.2% · 같은 문법 54/140 38.6%) · **주간 점검 알림(.ics 매주 월 09:00 KST RRULE)** · `weekline` “다음 새 측정 주 2027-01-03까지 D-6” · **내 제목 유통기한** D-Day + 만료 알림(.ics) · **새 측정 주 자동 재계산**(`app.js:294 refreshLifespan`) — 띠 “새 측정 주 2026-12-27이 열렸습니다(지난번 2026-12-20) — 저장해 둔 제목의 생존율과 유통기한을 다시 계산했습니다” · `이번 호 제목 수명 지수 31.2%(지난 호 29.5%)`(첫 화면) · `/feed.ics` 주간 구독 |
+| **사용자 — 대상·순간·재방문** | “글을 다 쓰고 **제목 칸 앞에서 멈춘 1인 블로거**, 발행 전날 밤” · **매주 월요일 바뀌는 부고란·장수란(`/feed.xml` RSS)** · **저장 제목 주간 생존 점검**(내 32.4% vs 이번 주 154/494 31.2% · 같은 문법 54/140 38.6%) · **주간 점검 알림(.ics 매주 월 09:00 KST RRULE)** · `weekline` “다음 새 측정 주 2027-01-03까지 D-6” · **내 제목 유통기한** D-Day + 만료 알림(.ics) · **새 측정 주 자동 재계산**(`app.js:327 refreshLifespan`) — 띠 “새 측정 주 2026-12-27이 열렸습니다(지난번 2026-12-20) — 저장해 둔 제목의 생존율과 유통기한을 다시 계산했습니다” · `이번 호 제목 수명 지수 31.2%(지난 호 29.5%)`(첫 화면) · `/feed.ics` 주간 구독 |
 | **핵심 기능 — 결과 뒤 바로 할 일** | 제목마다 `제목 복사`·`발행·수명 점검 (.ics)`·`제목 저장`·`1면 카드` · **도장 클릭 → 생존 확인서(/life/?t=) · 인용 영수증의 `생존 확인서 열기 ↗`·`생존 확인서 링크 복사`** · **인용 영수증** `.receipt`(“데이팅 앱 추천 TOP 5, 어디가 좋을까?” → 40.8% 장수형 24자 · 예상 수명 11.8일 · 도장 2027-01-08 · 올릴 곳별 유통기한 6줄) · 수명 연장안 3 · 수명 검사서 PNG 285,788B · `?t=` 공유 링크 · 1면 카드 PNG 227,357B |
-| **디자인 — 실캡처·토큰·원문** | 실캡처 4장(위)·`docs/` 10장 · CSS `:root` 실제 값·도장 CSS 원문은 바로 위 · `#f6f1e6`/`#17150f`/`#c8412b` · 명조 `AIC Serif KR` 자체 호스팅 · 1px 규칙선·모서리 0·그림자 0 · `/design/` 에 `responsive.css` 원문 · 375 실측 `#kw` 239–278 · 도장 429–458 · 버튼 bottom **804 ≤ 812** · 1280: 3열·버튼 657/657/686 ≤ 720 |
+| **디자인 — 실캡처·토큰·원문** | 실캡처 5장(위)·`docs/` 17장 · CSS `:root` 실제 값·도장 CSS 원문은 바로 위 · `#f6f1e6`/`#17150f`/`#c8412b` · 명조 `AIC Serif KR` 자체 호스팅 · 1px 규칙선·모서리 0·그림자 0 · `/design/` 에 `responsive.css` 원문 · 375 실측 `#kw` 239–278 · 도장 427–461 · 버튼 bottom **804 ≤ 812** · 1280: 3열·버튼 657/657/686 ≤ 720 |
 | **검색 노출 — 질문·카테고리 개별 주소 HTTP 200** | ④ 아래 — `/q/{slug}/` **39곳**(`/q/dating-apps-ko/` 200 · 10,427B · 제목 25개) · `/c/{key}/` **622곳**(84,765B) · `/q/`·`/c/` 목록 · `/life/` **200** · `sitemap.xml` 666 · `robots.txt` 200 · **첫 HTML** 99,277B에 도장·뉴스급 0건·주간 부고란·사망 곡선·6법칙·인용 영수증·내 제목 유통기한 정적 포함 |
 | **GenRank.com 연결 — 측정 주·링크·저장·새 주 갱신** | 모든 데이터 옆 **측정 주 2026-12-27** · 카테고리 `GenRank.com 카테고리 에디션 ↗`·질문 `GenRank.com 질문 페이지 ↗`·API 문서 링크 · **응답 저장(코드)**: `kvKey = \`v4:cat:${weekBucket}:${key}\`` · `kv.put(kvKey, …, { expirationTtl: KV_TTL })`(8일) · `cache.put(cacheKey, response.clone())` — 주차 버킷이 키에 들어가 새 주면 자동 미스 · **새 주 갱신**: `.github/workflows/snapshot.yml` `cron: "10 0 * * 1"`(월 09:10 KST) → `snapshot.py` → `git add public/data` → 커밋 · 브라우저 `refreshLifespan()` ② 원문 · 측정 주 수와 무관하게 자동 계산(5개 주 반영) · `/life/`·부고란 각 항목 GenRank.com 카테고리 링크+측정 주 · 새 주마다 `news`·`weekly`·`longest` 자동 재계산 |
-| **안정성 — 키·오류·README** | 키는 Pages secret `env.GENRANK_API_KEY`만 · 느린 응답 1.2초/6초 배너 · API 오류 시 스냅샷 유지+`다시 시도` · 빈 결과·오래된 주 안내 · 자동완성 실패 시 `#sug`만 비움 · **맨 위 `## 안정성` 절에 `public/app.js:66–123` 실제 코드 원문 + 배포본 실측 캡처 3장** · 맨 앞 50줄 안에 `## 실행 방법` + API 경로 8개 표 |
+| **안정성 — 키·오류·README** | 키는 Pages secret `env.GENRANK_API_KEY`만 · 느린 응답 1.2초/6초 배너 · API 오류 시 스냅샷 유지+`다시 시도` · 빈 결과·오래된 주 안내 · 자동완성 실패 시 `#sug`만 비움 · **위 `3. 안정성` 절에 `public/app.js:66–123` 실제 코드 원문 + 배포본 실측 캡처 3장** · 맨 앞 48줄 안에 `1. 로컬 실행 방법` + `2. 호출하는 GenRank.com API 경로 8개` 표 |
 
 ## ① 원본 API 응답을 처리하는 코드 (`worker/worker.js`)
 
@@ -140,7 +240,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 // :557 handleSources — /sources?language=ko&limit=100(+직전 주 week) → trimSources(:539)
 // :609 handleSuggest — ac.search.naver.com/nx/ac(네이버 자동완성) → 실패 시 suggestqueries.google.com → suggestions[10]
 ```
-화면은 그 응답을 그대로 읽어 계산합니다: `app.js:311 titlesOf()`·`app.js:329 countPatterns()`(문법 정규식)·`app.js:637 frontHTML()`(1면)·`app.js:741 computeSources()`(`/api/sources` 재합산)·`app.js:351 ideLifePct()`. 제목 수명은 `scripts/lifespan.py` 가 `snapshots/*.json` + `history-*.json`(같은 경로의 과거 주 `&week=`)에서 계산해 `lifespan.json` 으로 저장합니다.
+화면은 그 응답을 그대로 읽어 계산합니다: `app.js:344 titlesOf()`·`app.js:362 countPatterns()`(문법 정규식)·`app.js:718 frontHTML()`(1면)·`app.js:847 computeSources()`(`/api/sources` 재합산)·`app.js:384 ideLifePct()`. 제목 수명은 `scripts/lifespan.py` 가 `snapshots/*.json` + `history-*.json`(같은 경로의 과거 주 `&week=`)에서 계산해 `lifespan.json` 으로 저장합니다.
 
 ## ② 응답 저장 · 새 주 갱신 코드 — 측정 주가 늘어도 자동
 
@@ -164,7 +264,7 @@ hall_weeks = weeks[-3:]                    # 명예의 전당 = 최근 3개 측�
 - **전체 체인 워크플로 정의**: `scripts/weekly-snapshot.workflow.yml` — 같은 스케줄에 `snapshot.py` → `prerender.py` → `build_pages.py` → 커밋 → `deploy_pages.py`. GitHub App 토큰에 `workflows` 권한이 없어 `.github/workflows/snapshot.yml` 자체는 수정하지 못했고(푸시 거부), 저장소의 그 파일은 지금도 `snapshot.py` → `public/data` 커밋을 돕니다.
 - **로컬 갱신 스크립트** `scripts/refresh_week.sh`: `snapshot.py` → `fetch_history.py` → `lifespan.py` → `build_feed.py` → `build_bootstrap.py` → `prerender.py` → `build_pages.py` (→ `deploy_pages.py`). **2026-12-27 이번 주 스냅샷을 이 순서로 다시 받아(5개 측정 주 · 질문 39개 결과 · 새 history-2026-12-13.json) 반영·배포한 것이 지금 배포본입니다.**
 
-**브라우저의 새 측정 주 감지·저장 제목 재계산** (`public/app.js:294 refreshLifespan` — 열릴 때마다 `no-store` 로 다시 읽어 `localStorage` 의 마지막 측정 주와 비교)
+**브라우저의 새 측정 주 감지·저장 제목 재계산** (`public/app.js:327 refreshLifespan` — 열릴 때마다 `no-store` 로 다시 읽어 `localStorage` 의 마지막 측정 주와 비교)
 
 ```js
 // public/app.js:13 · :294 — 새 주 감지: /data/lifespan.json (no-store) vs localStorage "ai-reads-seen-week-v1"
@@ -180,7 +280,7 @@ function refreshLifespan() {
       if (state.lifespanFresh) toast("새 측정 주 " + j.week_start + " 반영 — 유통기한을 다시 찍었습니다");
     }).catch(function () { /* 실패하면 부트의 이번 주 lifespan 으로 계속 */ });
 }
-// 저장: localStorage "ai-reads-titles-v1" → { title, key, catName, week, gram, at, ch, pct } · app.js:1210 savedHTML() D-Day 배지
+// 저장: localStorage "ai-reads-titles-v1" → { title, key, catName, week, gram, at, ch, pct } · app.js:1328 savedHTML() D-Day 배지
 // app.js:249 icsExpiry() — 저장 제목마다 유통기한 당일 09:00 KST VEVENT + VALARM → ai-reads-expiry.ics
 ```
 
@@ -241,7 +341,7 @@ function refreshLifespan() {
 | 7 (전체 폭) | **45.6% — 같은 문법도 올린 곳에서 갈린다 — 포털·블로그 ‘후기·실사용’ 45.6% vs 유튜브·인스타그램 ‘추천·TOP’ 16.7%** | `typeGrammar`: 포털 ‘후기·실사용’ 26/57=45.6%(12.9일) · 유튜브 ‘추천·TOP’ 9/54=16.7% · ‘비교’ 5/45=11.1% · ‘질문형’ 5/42=11.9% · ‘최신·연도’ 2/15=13.3% · 언론 ‘최신·연도’ 25/35=71.4% · 포털 ‘질문형’ 21/72=29.2% |
 | 함께 | 6개 AI 인용 글 1,067개 중 1,007개(94.4%) 단 한 AI만 인용 · 2주 뒤 460/1,757(26.2%) · 3주 연속 279/1,757(15.9%) · 4주 연속 124/1,190(10.4%) · 5주 연속 48/680(7.1%) · 구글 AI 개요 출처 없음 13.7%(지난주 19.7%) (`findings.json` · `twoWeek`~`fiveWeek`) |
 
-**수명 예측 모델** (`lifespan.json` `model` · `scripts/lifespan.py` `_logistic_fit` — 표준 라이브러리만 L2 로지스틱 회귀, 뉴턴 IRLS): 문법 7 + 숫자 + 길이 구간 4 + 올릴 곳 8종 주효과. n **2,251** · AUC **0.655** · logloss 0.564 · **최신 주 홀드아웃**(12-20→12-27, n=494) AUC **0.600** · 예측 28.5% vs 실제 31.2% · 5분위 보정 예측/실제 13.8/14.2 · 22.2/19.8 · 28.7/28.9 · 32.4/32.9 · 43.9/45.2 · 계수 22개는 `model.coef` 그대로(절편 −0.7716 · 유튜브·인스타 −1.0990 · 언론 +0.6100 · 최신·연도 +0.6409 · 60자 이상 −1.1184). 화면: `app.js:390 predictPct()` → `p = 1/(1+e^-z)` → `lifeDaysOf(p)=7/(1−p)` → `expiryISO(p)=오늘(KST)+반올림(수명)` · 1면 `.forecast` **예보 검증** 블록이 `model.holdout`·`model.calibration` 원시값을 그대로 표시.
+**수명 예측 모델** (`lifespan.json` `model` · `scripts/lifespan.py` `_logistic_fit` — 표준 라이브러리만 L2 로지스틱 회귀, 뉴턴 IRLS): 문법 7 + 숫자 + 길이 구간 4 + 올릴 곳 8종 주효과. n **2,251** · AUC **0.655** · logloss 0.564 · **최신 주 홀드아웃**(12-20→12-27, n=494) AUC **0.600** · 예측 28.5% vs 실제 31.2% · 5분위 보정 예측/실제 13.8/14.2 · 22.2/19.8 · 28.7/28.9 · 32.4/32.9 · 43.9/45.2 · 계수 22개는 `model.coef` 그대로(절편 −0.7716 · 유튜브·인스타 −1.0990 · 언론 +0.6100 · 최신·연도 +0.6409 · 60자 이상 −1.1184). 화면: `app.js:423 predictPct()` → `p = 1/(1+e^-z)` → `lifeDaysOf(p)=7/(1−p)` → `expiryISO(p)=오늘(KST)+반올림(수명)` · 1면 `.forecast` **예보 검증** 블록이 `model.holdout`·`model.calibration` 원시값을 그대로 표시.
 
 **제목 수명 6법칙** (1면 `fp-rules`, 전부 데이터에서 자동 계산): ① 물음표를 붙이면 **1.5배** 빨리 죽는다 — 질문형 26.7% vs 최신·연도 41.3% ② 60자를 넘기면 1주 생존율이 20~29자의 **44%** — 15% vs 33.9% ③ 3개 이상 답변이 인용하면 **3.4배** 오래 산다 — 76% vs 1개 22.5% ④ 인용 문법을 4개 이상 겹치면 **1.7배** 오래 산다 — 38.5% vs 0개 22.2% ⑤ 유튜브·인스타그램 제목은 **2.9배** 빨리 죽는다 — 10.8% vs 포털·블로그 30.8% ⑥ 같은 문법도 올린 곳에서 갈린다 — 포털 ‘후기·실사용’ **45.6%** vs 유튜브 ‘추천·TOP’ **16.7%**.
 
@@ -254,13 +354,13 @@ function refreshLifespan() {
 - **01 내 제목 짓기 (첫 화면 맨 위, 375×812 한 화면)** — 주제어 입력칸 → **사람 검색어(네이버 자동완성)** 칩(“10개 중 5개가 AI 인용 문법과 겹침”) → **올릴 곳** 칩 6개 → **유통기한 도장을 찍은 제목 3안(가·나·다)** + 문법 칩 + 접힌 ‘실제 인용 예’ → **`제목 복사` · `발행·수명 점검 (.ics)` · `제목 저장` · `1면 카드`** · `다른 3안` → **내 제목 인용 영수증**(`.receipt`: 올릴 곳·걸린 문법·1주 생존·예상 수명·유통기한 도장·**올릴 곳별 유통기한 막대 6줄** → `수명 검사서 PNG`·`검사 결과 링크 복사`).
 - **내 제목 유통기한** (`.saved`) — 저장한 제목마다 **D-Day 배지** + `유통기한 2027-01-06 · 수명 10.4일 · 포털·블로그` + **만료 알림 캘린더 (.ics)** · 새 측정 주 띠.
 - **02 이번 주 1면** — 헤드라인 + 사망 곡선 + 발견 7건 + 6법칙 + “API 원시값 보기” → **카테고리 바꾸기**(6칩·622개 검색) → **03 이번 주 인용 제목**(데이팅 앱 83개·새 제목 51) → **04 질문별로 보기**(39곳·6개 AI 인용·`/q/{slug}/` 링크) → **05 내 제목 1면 카드**(1080×1350 PNG) → **06 문법과 1주 수명 + 장수 제목 명예의 전당**(문법 8행·`.type-life`·99개) → **07 인용 제목 전체**(83개·문법 필터).
-- 함께 엮은 것: **네이버 자동완성**(`/api/suggest` — `ac.search.naver.com/nx/ac`, 실패 시 구글) · **.ics 일정**(`app.js:203 icsFor` 발행·수명 점검 · `app.js:249 icsExpiry` 만료 알림 · `/feed.ics` 주간 구독 `RRULE:FREQ=WEEKLY;BYDAY=SU`) · **수명 검사서 PNG**(`app.js:854 drawReport()`, 285,788B) · `?t=` 공유 링크 · 클립보드·localStorage·`navigator.share` · 1면 카드 PNG(227,357B) · sitemap 665 · og 45장.
+- 함께 엮은 것: **네이버 자동완성**(`/api/suggest` — `ac.search.naver.com/nx/ac`, 실패 시 구글) · **.ics 일정**(`app.js:203 icsFor` 발행·수명 점검 · `app.js:249 icsExpiry` 만료 알림 · `/feed.ics` 주간 구독 `RRULE:FREQ=WEEKLY;BYDAY=SU`) · **수명 검사서 PNG**(`app.js:960 drawReport()`, 285,788B) · `?t=` 공유 링크 · 클립보드·localStorage·`navigator.share` · 1면 카드 PNG(227,357B) · sitemap 665 · og 45장.
 - 스크립트: `snapshot.py` · `add_qresults.py` · `fetch_sources.py` · `findings.py` · `fetch_history.py` · `lifespan.py` · `build_feed.py` · `build_bootstrap.py` · `prerender.py` · `build_pages.py` · `deploy_pages.py` · `refresh_week.sh` · `weekly-snapshot.workflow.yml`.
 
 ## 누가, 언제, 왜 여나
 
 - **쓰는 사람**: 블로그·브런치·티스토리 1인 크리에이터. **여는 순간**: 글을 다 쓰고 **제목 칸 앞에서 멈춘 밤** — 올릴 곳을 고르고 유통기한 도장을 찍은 제목 3안을 복사, 1면 카드 PNG로 대표 이미지.
-- **다시 찾아올 이유**: ① **내 제목 유통기한(D-Day)** + **만료 알림(.ics)**(유통기한 당일 09:00 KST) ② **새 측정 주 자동 재계산** — 열 때마다 `/data/lifespan.json`(no-store)을 읽어 새 주면 띠 “새 측정 주 2026-12-27이 열렸습니다 (지난번 2026-12-20) — 저장해 둔 제목의 1주 생존율과 유통기한을 다시 계산했습니다” ③ **카운트다운** `weekline` “다음 새 측정 주 2027-01-03까지 D-5” · 첫 화면 `이번 호 제목 수명 지수 31.2%(지난 호 29.5%)` ④ **`주간 수명 알림 구독`** `/feed.ics` (매주 일요일 09:00 KST 반복) · GenRank.com 연결: 모든 데이터 옆 **측정 주 2026-12-27** · `/ko-kr/c/{key}`·`/ko-kr/q/{slug}` 링크 · 측정 주가 늘어도 자동 계산(5개 주 반영) · 위 ② 참고.
+- **다시 찾아올 이유**: ① **내 제목 유통기한(D-Day)** + **만료 알림(.ics)**(유통기한 당일 09:00 KST) ② **새 측정 주 자동 재계산** — 열 때마다 `/data/lifespan.json`(no-store)을 읽어 새 주면 띠 “새 측정 주 2026-12-27이 열렸습니다 (지난번 2026-12-20) — 저장해 둔 제목의 1주 생존율과 유통기한을 다시 계산했습니다” ③ **카운트다운** `weekline` “다음 새 측정 주 2027-01-03까지 D-4” · 첫 화면 `이번 호 제목 수명 지수 31.2%(지난 호 29.5%)` ④ **`주간 수명 알림 구독`** `/feed.ics` (매주 일요일 09:00 KST 반복) · GenRank.com 연결: 모든 데이터 옆 **측정 주 2026-12-27** · `/ko-kr/c/{key}`·`/ko-kr/q/{slug}` 링크 · 측정 주가 늘어도 자동 계산(5개 주 반영) · 위 ② 참고.
 
 ## 실측 검증 (공개 배포본 `https://ai-reads.pages.dev` · Playwright Chromium, 2026-12-28 · 배포 `4b50d2ba`)
 
@@ -285,7 +385,7 @@ function refreshLifespan() {
 
 ```
 public/  index.html(프리렌더) · app.js · styles.css · responsive.css · life/(index.html + life.js — 제목 생존 확인서) · data/(bootstrap.js · lifespan.json(news·weekly·longest 포함) · findings.json · sources.json · snapshots/*.json + history-2026-12-13/12-06/11-29.json · categories · meta · models) · c/ 622 · q/ 39 · og.png·og/ 45 · design/ · feed.ics · feed.xml(RSS) · fonts/ · sitemap.xml · robots.txt
-worker/worker.js  /api/meta · /api/category/{key} · /api/sources · /api/suggest · /api/health  |  scripts/ snapshot · add_qresults · fetch_sources · findings · fetch_history · lifespan · build_feed · build_bootstrap · prerender · build_pages · deploy_pages(.py) · refresh_week.sh · weekly-snapshot.workflow.yml · index.template.html  |  docs/ 스크린샷 10장 · .github/workflows/snapshot.yml
+worker/worker.js  /api/meta · /api/category/{key} · /api/sources · /api/suggest · /api/health  |  scripts/ snapshot · add_qresults · fetch_sources · findings · fetch_history · lifespan · build_feed · build_bootstrap · prerender · build_pages · deploy_pages(.py) · refresh_week.sh · weekly-snapshot.workflow.yml · index.template.html  |  docs/ 스크린샷 17장 · .github/workflows/snapshot.yml
 ```
 
 ## 라이선스·출처
