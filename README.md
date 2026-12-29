@@ -9,7 +9,7 @@
 - 라이브 **<https://ai-reads.pages.dev>** · 저장소 <https://github.com/jinha4826-ship-it/ai-reads> · 데이터: **GenRank.com 한국어 주간 지수 API v2**(<https://www.genrank.com/api/v2/docs.md>) + **네이버 검색 자동완성**(GenRank 밖의 다른 데이터 — `/api/suggest`) · 측정 주 **2026-12-27** · 시연 영상 <https://www.youtube.com/watch?v=uKdMdQG8Io8>
 - 주소: `/` · `/life/?t=제목&ch=올릴곳` (제목 생존 확인서) · `/q/{slug}/` 질문 **39곳** · `/c/{key}/` 카테고리 **622곳** · `/design/` · `/feed.xml` 주간 리포트 RSS · `/feed.ics` 주간 수명 캘린더 · `/sitemap.xml` · `/robots.txt`
 
-## 1. 로컬 실행 방법 (2026-12-29 직접 확인 — `package.json` 없음, 설치 없는 정적 사이트 + Python 스크립트)
+## 로컬 실행 방법 (2026-12-29 직접 확인 — `package.json` 없음, 설치 없는 정적 사이트 + Python 스크립트)
 
 ```bash
 # ① 설치 없이 첫 화면 열기 (정적 스냅샷으로 바로 렌더; /api/* 만 없음) → http://localhost:8787/
@@ -31,7 +31,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 - Python **3.12**. `scripts/` 중 `snapshot.py` · `add_qresults.py` · `fetch_sources.py` · `findings.py` · `fetch_history.py` · `lifespan.py` · `build_feed.py` · `build_bootstrap.py` · `deploy_pages.py` 는 **표준 라이브러리만** 사용하고, `prerender.py` · `build_pages.py` 만 `playwright`(+`Pillow`)를 씁니다. ② `wrangler` 는 Node.js 18+ 가 필요합니다.
 - `GENRANK_API_KEY` 는 저장소·코드·화면에 없고 Cloudflare Pages secret(`env.GENRANK_API_KEY`)으로만 읽습니다(`/api/health` → `hasKey:true`).
 
-## 2. 호출하는 GenRank.com API 경로 — 전부 8개 (API v2, 이 8개 외에는 쓰지 않음)
+## 호출하는 GenRank.com API 경로 — 전부 8개 (API v2, 이 8개 외에는 쓰지 않음)
 
 브라우저(`public/app.js`)는 같은 도메인의 프록시 `/api/meta` · `/api/category/{key}` · `/api/sources` · `/api/suggest` · `/api/health` 만 부르고([worker/worker.js](worker/worker.js) `:28–57`), 아래 8개 원본 경로는 `worker/worker.js` 와 `scripts/` 가 `https://www.genrank.com/api/v2` 에 `Authorization: Bearer $GENRANK_API_KEY` 로 호출합니다.
 
@@ -46,7 +46,7 @@ CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... python3 scripts/deploy_pages.
 | 7 | `GET /questions/{slug}/results?language=ko` | `worker/worker.js:482` · `scripts/add_qresults.py:75` | 질문별 6개 AI 인용 → 질문별 보기 · `/q/{slug}/` 39곳 |
 | 8 | `GET /sources?language=ko&limit=100` (+`&week={prev}`) | `worker/worker.js:582,589` · `scripts/fetch_sources.py:82,88` | 지수 전체 출처·AI별 `by_model` → 1면 발견 ③④ |
 
-## 3. 안정성 — 빈 결과 · 느린 응답 · API 오류를 화면에서 알린다
+## 안정성 — 빈 결과 · 느린 응답 · API 오류를 화면에서 알린다
 
 `public/app.js:66–123` 안정성 블록(`refresh` `:66` · `setNote` `:107` · `emptyHTML` `:113` · `staleNote` `:119`). 세 상태 모두 배포본에서 실측 캡처(2026-12-28, `/api/category/*` 붙잡기·차단·빈 응답으로 재현):
 
@@ -70,7 +70,7 @@ function emptyHTML(name, week) { ... '<p class="hero-lede">이 카테고리는 �
 function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + esc(latest) + ')에 인용이 없어 마지막 측정 주 기준으로 보여 드립니다'; }
 ```
 
-## 4. 첫 화면 — 실제 배포본 `https://ai-reads.pages.dev` 캡처와 디자인 실측 (2026-12-29 · Playwright Chromium)
+## 첫 화면·디자인 — 실제 배포본 `https://ai-reads.pages.dev` 캡처와 디자인 실측 (2026-12-29 · Playwright Chromium)
 
 | 모바일 **375×812** 첫 화면 (@2x) | PC **1280×720** 첫 화면 |
 |---|---|
@@ -81,7 +81,7 @@ function staleNote(week) { ... return ' · 이 카테고리는 최신 주(' + es
 - **375×812 실측**: `scrollWidth 375`(=innerWidth, 가로 스크롤 0) · 콘솔 오류 **0** — 이름판 `34px` → `#kw` **239–278** → `#sug`(사람 검색어 가로 칩) **278–334** → `.ch-row`(올릴 곳 6칩) **335–389** → 제목 3안 `18.5px` **400 / 538 / 676** → 도장 `14px` **427–461** → 버튼 4개 bottom **527 / 665 / 804 ≤ 812**(입력·칩·제목 3안·버튼 4개가 첫 화면 한 판) · 쪽 여백 `14px` · 본문 `15.5px / 1.62`.
 - **1280×720 실측**: `scrollWidth 1280` · 콘솔 오류 **0** — 이름판 `66px`, 제목 3안 `24px` 3열 **337.3px × 3**, 버튼 한 줄 bottom **657 / 657 / 686 ≤ 720**, 1면 발견 3열, 부고·장수 2열 `511px × 2`, 쪽 여백 `28px`, 본문 `16px`.
 
-## 5. GenRank.com 연결 — 응답 저장(KV·Cache·ETag) · 새 주 갱신 코드
+## GenRank.com 연결 — 응답 저장(KV·Cache·ETag) · 새 주 갱신 코드
 
 **저장** — [worker/worker.js](worker/worker.js) 가 원본 응답을 **Cache API 1시간 + KV 6시간 신선도 · 8일 TTL** 로 저장하고, 측정 주가 바뀌면 키가 자동으로 새로워집니다(`kstWeekStart()` = KST 일요일 → `weekBucket`). API 키는 `env.GENRANK_API_KEY`(Pages secret)만 읽습니다.
 
@@ -149,7 +149,7 @@ for name in ("fetch_history", "lifespan", "build_feed"):            # :232 과�
 - **저장(사용자)** — `localStorage["ai-reads-titles-v1"]`(제목·카테고리·올릴 곳·저장 시각·생존율) + `.ics` 3종(발행·수명 점검 `app.js:203` · 만료 알림 `app.js:249` · 주간 점검 `app.js:285`, 매주 월 09:00 KST `RRULE:FREQ=WEEKLY;BYDAY=MO`).
 - 참고: Actions 의 `secrets.GENRANK_API_KEY` 등록은 저장소 소유자만 할 수 있습니다(Cloudflare Pages secret `env.GENRANK_API_KEY` 는 설정 완료 — `/api/health` `hasKey:true`). 등록 전에는 `GENRANK_API_KEY=... bash scripts/refresh_week.sh` 로 같은 체인을 로컬에서 돌립니다.
 
-## 6. 사용자와 다시 찾아올 이유
+## 사용자와 다시 찾아올 이유
 
 - **쓰는 사람·순간**: 글을 다 쓰고 **제목 칸 앞에서 멈춘 1인 블로거**, **발행 전날 밤**. 설명을 읽지 않고 첫 화면에서 주제어만 넣으면 도장 찍은 제목 3안이 바로 나옵니다.
 - **다시 찾아올 이유**: ① **매주 월요일 09:10 새 측정 주**가 들어오면 1면의 **주간 부고란·장수란**(사라진 제목·살아남은 제목 실명)이 통째로 바뀜 — **`/feed.xml` RSS**(4개 주 리포트) · `/feed.ics` 주간 구독 ② **저장한 제목 주간 생존 점검**(내 예상 32.4% vs 이번 주 실제 154/494 = 31.2% · 같은 문법 ‘추천·TOP’ 54/140 = 38.6%) + **주간 점검 알림 `.ics`**(매주 월 09:00 KST) ③ **내 제목 유통기한 D-Day** + **만료 알림 `.ics`**(유통기한 당일 09:00 KST) ④ `weekline` “다음 새 측정 주 2027-01-03까지 D-4” · 첫 화면 `이번 호 제목 수명 지수 31.2%`.
@@ -226,7 +226,7 @@ for name in ("fetch_history", "lifespan", "build_feed"):            # :232 과�
 | **디자인 — 실캡처·토큰·원문** | 실캡처 5장(위)·`docs/` 17장 · CSS `:root` 실제 값·도장 CSS 원문은 바로 위 · `#f6f1e6`/`#17150f`/`#c8412b` · 명조 `AIC Serif KR` 자체 호스팅 · 1px 규칙선·모서리 0·그림자 0 · `/design/` 에 `responsive.css` 원문 · 375 실측 `#kw` 239–278 · 도장 427–461 · 버튼 bottom **804 ≤ 812** · 1280: 3열·버튼 657/657/686 ≤ 720 |
 | **검색 노출 — 질문·카테고리 개별 주소 HTTP 200** | ④ 아래 — `/q/{slug}/` **39곳**(`/q/dating-apps-ko/` 200 · 10,427B · 제목 25개) · `/c/{key}/` **622곳**(84,765B) · `/q/`·`/c/` 목록 · `/life/` **200** · `sitemap.xml` 666 · `robots.txt` 200 · **첫 HTML** 99,277B에 도장·뉴스급 0건·주간 부고란·사망 곡선·6법칙·인용 영수증·내 제목 유통기한 정적 포함 |
 | **GenRank.com 연결 — 측정 주·링크·저장·새 주 갱신** | 모든 데이터 옆 **측정 주 2026-12-27** · 카테고리 `GenRank.com 카테고리 에디션 ↗`·질문 `GenRank.com 질문 페이지 ↗`·API 문서 링크 · **응답 저장(코드)**: `kvKey = \`v4:cat:${weekBucket}:${key}\`` · `kv.put(kvKey, …, { expirationTtl: KV_TTL })`(8일) · `cache.put(cacheKey, response.clone())` — 주차 버킷이 키에 들어가 새 주면 자동 미스 · **새 주 갱신**: `.github/workflows/snapshot.yml` `cron: "10 0 * * 1"`(월 09:10 KST) → `snapshot.py` → `git add public/data` → 커밋 · 브라우저 `refreshLifespan()` ② 원문 · 측정 주 수와 무관하게 자동 계산(5개 주 반영) · `/life/`·부고란 각 항목 GenRank.com 카테고리 링크+측정 주 · 새 주마다 `news`·`weekly`·`longest` 자동 재계산 |
-| **안정성 — 키·오류·README** | 키는 Pages secret `env.GENRANK_API_KEY`만 · 느린 응답 1.2초/6초 배너 · API 오류 시 스냅샷 유지+`다시 시도` · 빈 결과·오래된 주 안내 · 자동완성 실패 시 `#sug`만 비움 · **위 `3. 안정성` 절에 `public/app.js:66–123` 실제 코드 원문 + 배포본 실측 캡처 3장** · 맨 앞 48줄 안에 `1. 로컬 실행 방법` + `2. 호출하는 GenRank.com API 경로 8개` 표 |
+| **안정성 — 키·오류·README** | 키는 Pages secret `env.GENRANK_API_KEY`만 · 느린 응답 1.2초/6초 배너 · API 오류 시 스냅샷 유지+`다시 시도` · 빈 결과·오래된 주 안내 · 자동완성 실패 시 `#sug`만 비움 · **위 `3. 안정성` 절에 `public/app.js:66–123` 실제 코드 원문 + 배포본 실측 캡처 3장** · 맨 앞 48줄 안에 `## 로컬 실행 방법` + `## 호출하는 GenRank.com API 경로 8개` 표 |
 
 ## ① 원본 API 응답을 처리하는 코드 (`worker/worker.js`)
 
