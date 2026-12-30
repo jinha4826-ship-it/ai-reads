@@ -65,6 +65,12 @@ def life_days(p):
     return round(7 / (1 - p / 100), 1) if p and p < 100 else None
 
 
+def half_life_days(p):
+    """1주 생존율 p(%) → 반감기(일): 매주 같은 확률이면 제목의 절반이 사라지는 데 걸리는 날 = 7 × ln2 ÷ ln(1/p).
+    예: 10.8% → 7×0.693/2.226 = 2.2일 · 30.8% → 4.1일 · 48.8% → 6.8일."""
+    return round(7 * math.log(2) / math.log(100 / p), 1) if p and 0 < p < 100 else None
+
+
 def grammar_hits(title):
     return sum(1 for _gid, _lab, rx in GRAMMAR_RX if rx.search(title))
 
@@ -329,8 +335,18 @@ def main():
     for tid, lab in TYPE_LABELS:
         s = surv_of([x for x in pool if x["type"] == tid])
         if s["n"]:
-            type_rows.append({"id": tid, "label": lab, **s, "lifeDays": life_days(s["survPct"])})
+            type_rows.append({"id": tid, "label": lab, **s, "lifeDays": life_days(s["survPct"]),
+                              "halfDays": half_life_days(s["survPct"])})
     type_rows.sort(key=lambda r: -r["n"])
+    # ── 채널별 제목 반감기 — 1주 생존율을 ‘절반이 사라지는 날’로 환산(기하분포 근사) ──
+    half_life = {
+        "pool": half_life_days(pct(k_pool, n_pool)),
+        "latest": half_life_days(pct(k_lat, n_lat)),
+        "types": [{"id": r["id"], "label": r["label"], "survPct": r["survPct"], "halfDays": r["halfDays"],
+                   "n": r["n"], "kept": r["kept"]}
+                  for r in sorted(type_rows, key=lambda x: ((x["halfDays"] is None), x["halfDays"] or 0, -x["n"]))],
+        "formula": "반감기(일) = 7 × ln 2 ÷ ln(1 ÷ 1주 생존율) — 1주 생존율이 매주 같다고 볼 때 제목의 절반이 인용 목록에서 사라지는 데 걸리는 날(기하분포 근사).",
+    }
     dom_stats = {}
     for x in pool:
         dd = dom_stats.setdefault(x["domain"], {"domain": x["domain"], "type": x["type"], "n": 0, "kept": 0})
@@ -585,6 +601,46 @@ def main():
     longest = {"weeks": weeks[:5] if len(weeks) >= 5 else weeks, "n": five.get("kept"), "of": five.get("prev"),
                "pct": five.get("survPct"), "titles": longest_rows}
 
+    # ── 5주 내내 살아남은 제목 프로필: 첫 주 코호트 중 모든 측정 주에 남은 제목 vs 전체 코호트 ──
+    five_profile = None
+    if len(weeks) >= 5:
+        prof_base = []
+        prof_surv = []
+        w0 = weeks[0]
+        for key in keys:
+            for url, meta in by_key_week[key].get(w0, {}).items():
+                rec = {"title": meta["title"], "responses": meta["responses"], "type": meta["type"]}
+                prof_base.append(rec)
+                if all(url in by_key_week[key].get(w, {}) for w in weeks[1:]):
+                    prof_surv.append(rec)
+        sn, bn = len(prof_surv), len(prof_base)
+        tprof = []
+        for tid, lab in TYPE_LABELS:
+            a = sum(1 for x in prof_surv if x["type"] == tid)
+            b = sum(1 for x in prof_base if x["type"] == tid)
+            tprof.append({"id": tid, "label": lab, "n": a, "pct": pct(a, sn), "baseN": b, "basePct": pct(b, bn)})
+        gprof = []
+        for gid, lab, rx in GRAMMAR_RX:
+            a = sum(1 for x in prof_surv if rx.search(x["title"]))
+            b = sum(1 for x in prof_base if rx.search(x["title"]))
+            gprof.append({"id": gid, "label": lab, "n": a, "pct": pct(a, sn), "baseN": b, "basePct": pct(b, bn)})
+        def _band(items, cond, total):
+            c = sum(1 for x in items if cond(x))
+            return {"n": c, "pct": pct(c, total)}
+        five_profile = {
+            "n": sn, "of": bn, "pct": pct(sn, bn),
+            "from": weeks[0], "to": weeks[-1],
+            "byType": tprof, "grammar": gprof,
+            "resp2": {**_band(prof_surv, lambda x: x["responses"] >= 2, sn), "baseN": sum(1 for x in prof_base if x["responses"] >= 2), "basePct": pct(sum(1 for x in prof_base if x["responses"] >= 2), bn)},
+            "resp3": {**_band(prof_surv, lambda x: x["responses"] >= 3, sn), "baseN": sum(1 for x in prof_base if x["responses"] >= 3), "basePct": pct(sum(1 for x in prof_base if x["responses"] >= 3), bn)},
+            "len60": {**_band(prof_surv, lambda x: len(x["title"]) >= 60, sn), "baseN": sum(1 for x in prof_base if len(x["title"]) >= 60), "basePct": pct(sum(1 for x in prof_base if len(x["title"]) >= 60), bn)},
+            "avgLen": round(sum(len(x["title"]) for x in prof_surv) / sn, 1) if sn else None,
+            "baseAvgLen": round(sum(len(x["title"]) for x in prof_base) / bn, 1) if bn else None,
+            "avgResp": round(sum(x["responses"] for x in prof_surv) / sn, 2) if sn else None,
+            "baseAvgResp": round(sum(x["responses"] for x in prof_base) / bn, 2) if bn else None,
+            "note": "측정 주 " + weeks[0] + "에 인용된 코호트 " + str(bn) + "개 중 " + " · ".join(weeks) + " 모든 측정 주에 남은 제목 " + str(sn) + "개의 구성 vs 전체 코호트.",
+        }
+
     out = {
         "source": "GenRank.com",
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -611,6 +667,8 @@ def main():
         "responses": resp_rows,
         "grammarCount": grammar_count_rows,
         "byType": type_rows,
+        "halfLife": half_life,
+        "fiveWeekProfile": five_profile,
         "topDomains": top_domains,
         "typeGrammar": ty_gram,
         "deathCurve": death,
@@ -662,6 +720,12 @@ def main():
     if surprise:
         print("   surprise", surprise["responses"], surprise["predPct"], surprise["domain"], "|", surprise["title"][:70])
     print("  longest", longest["n"], "/", longest["of"], f'{longest["pct"]}%', "examples", len(longest["titles"]))
+    print("  halfLife pool", half_life["pool"], "| types", [(t["label"], t["survPct"], t["halfDays"]) for t in half_life["types"]])
+    if five_profile:
+        print("  fiveProfile", five_profile["n"], "/", five_profile["of"], f'{five_profile["pct"]}%',
+              "| type0", [(t["label"], t["n"], t["baseN"]) for t in five_profile["byType"] if t["n"] == 0],
+              "| resp2", five_profile["resp2"], "| len60", five_profile["len60"],
+              "| grammar", [(g["label"], g["pct"], g["basePct"]) for g in five_profile["grammar"]])
     print("  hall: 3주 연속", hall["n"], "/", hall["of"], f'{hall["pct"]}%', "· 문법",
           [(g["label"], g["pct"], g["basePct"]) for g in surv_profile])
     for r in by_cat:

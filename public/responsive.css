@@ -9,11 +9,14 @@
   .stamp-d { font-size: 14px; }
   .stamp-days { font-size: 14px; }
   .stamp-k { font-size: 8px; }
-  .stamp-row { gap: 6px 8px; margin-bottom: 3px; }
+  .stamp-row { gap: 6px 8px; margin-bottom: 1px; }
   .stamp { padding: 1px 7px 2px; }
-  .ch-row { margin: -3px 0 5px; }
-  .ch-chip { padding: 2px 7px; font-size: 11.5px; }
+  .ch-row { margin: -3px 0 3px; }
+  .ch-chip { padding: 4px 8px; font-size: 11.5px; }
   .ch-note { font-size: 9px; line-height: 1.4; }
+  .hl-bars { grid-template-columns: 1fr; gap: 2px; }
+  .hl-bars li { grid-template-columns: 88px 1fr 44px 34px; }
+  .cert-half .clock-bars { grid-template-columns: 1fr; }
   .receipt { padding: 8px 9px 6px; }
   .rc-rows > div { grid-template-columns: 56px 1fr; }
   .rc-alts li { grid-template-columns: 84px 1fr 44px 38px; }
@@ -21,7 +24,7 @@
   .ch-chips { -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent 100%); mask-image: linear-gradient(90deg, #000 86%, transparent 100%); padding-right: 22px; }
   .mast { margin-top: 4px; padding: 6px 0 2px; }
   .nameplate { font-size: 34px; margin: 4px 0 2px; }
-  .tagline { font-size: 13.5px; line-height: 1.4; }
+  .tagline { font-size: 13px; line-height: 1.35; }
   .weekline { margin-top: 6px; padding: 4px 0; font-size: 10.5px; }
   .lab { padding-top: 8px; }
   .lab .kicker { margin-bottom: 3px; }
@@ -30,22 +33,22 @@
   .kw-row label { font-size: 12px; }
   .kw-row input { flex: 1 1 120px; padding: 7px 10px; font-size: 16px; }
   .kw-row .btn-line { padding: 8px 9px; font-size: 12.5px; }
-  .idea { padding: 5px 0 5px 30px; }
-  .idea-no { top: 6px; width: 22px; height: 22px; font-size: 11.5px; }
-  .idea-title { font-size: 18.5px; line-height: 1.2; margin: 0 0 3px; }
-  .idea-title::after { width: 36px; height: 2px; margin-top: 2px; }
-  .idea-gram { margin: 1px 0 3px; font-size: 11px; gap: 3px; }
+  .idea { padding: 4px 0 4px 30px; }
+  .idea-no { top: 5px; width: 22px; height: 22px; font-size: 11.5px; }
+  .idea-title { font-size: 18.5px; line-height: 1.2; margin: 0 0 2px; }
+  .idea-title::after { width: 36px; height: 2px; margin-top: 1px; }
+  .idea-gram { margin: 1px 0 2px; font-size: 11px; gap: 3px; }
   .idea-gram .gram-lead { display: none; }
   .idea-gram .gchip { font-size: 10.5px; padding: 1px 5px; gap: 2px; }
   .idea-gram .gchip .gp { font-size: 9.5px; }
   .idea-acts { gap: 10px; }
   .sug { margin: -5px 0 4px; gap: 2px; }
-  .sug-chip { font-size: 10.5px; padding: 1px 6px; }
+  .sug-chip { font-size: 10.5px; padding: 4px 7px; }
   .sug-lead, .sug-match, .sug-wait { font-size: 9.5px; }
   .life-chip { font-size: 10.5px; padding: 1px 5px; }
   .life-chip em { font-size: 9.5px; }
   .idea-acts button { font-size: 12.5px; }
-  .idea-ex { margin: 0 0 2px; }
+  .idea-ex { margin: 0 0 1px; }
   .idea-ex summary { font-size: 10.5px; }
   .cat-name { font-size: 29px; }
   .sec-title { font-size: 20px; }
@@ -79,6 +82,10 @@
   .nameplate { font-size: 30px; }
   .idea-title { font-size: 18px; }
   .cat-name { font-size: 26px; }
+  .mast-row { white-space: normal; flex-wrap: wrap; gap: 0 8px; font-size: 9.5px; }
+  .ch-lead { font-size: 9.5px; }
+  .ch-row { flex-wrap: wrap; }
+  .ch-chips { flex: 1 1 100%; padding-right: 22px; }
 }
 
 @media (min-width: 900px) {

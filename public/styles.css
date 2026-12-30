@@ -4,7 +4,7 @@
   font-weight: 400 900; font-style: normal; font-display: swap;
 }
 /* 「AI가 인용한 제목」 — 활판 인쇄(letterpress) 지면 느낌의 주간 인용 제목지
-   팔레트: 종이 #f6f1e6 · 잉크 #17150f · 먹색 회색 #6b6355 · 규칙선 #d8cfbc · 주홍 강조 #c8412b
+   팔레트: 종이 #f6f1e6 · 잉크 #17150f · 먹색 회색 #6b6355 · 규칙선 #d8cfbc · 주홍 강조 #bd3824
    타이포: 제목·숫자 Noto Serif CJK KR 계열 명조, 본문 Pretendard/Apple SD Gothic Neo 계열 고딕 */
 
 :root {
@@ -14,7 +14,7 @@
   --muted: #6b6355;
   --rule: #d8cfbc;
   --rule-2: #b9ad94;
-  --red: #c8412b;
+  --red: #bd3824;
   --green: #1f4d3f;
   --serif: "AIC Serif KR", "Noto Serif CJK KR", "Noto Serif KR", "AppleMyungjo", "Nanum Myeongjo", Batang, Georgia, serif;
   --sans: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, -apple-system, sans-serif;
@@ -471,6 +471,37 @@ a.stamp-link:hover { color: var(--red); }
 .bn-sub a { color: var(--ink); font-weight: 600; }
 .bn-note { margin: 0; font-family: var(--mono); font-size: 9.5px; color: var(--muted); line-height: 1.5; }
 
+/* ───────── 채널별 제목 반감기 · 5주 생존 프로필 (2026-12-30) ───────── */
+.halflife { margin: 0 0 14px; padding: 8px 10px 6px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
+.halflife .death-h b:not(.death-t) { color: var(--red); font-family: var(--mono); font-weight: 700; }
+.hl-bars { list-style: none; margin: 0 0 4px; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 22px; }
+.hl-bars li { display: grid; grid-template-columns: 92px 1fr 46px 36px; align-items: center; gap: 6px; font-size: 11px; }
+.hl-name { font-family: var(--mono); font-size: 10.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hl-bar { height: 10px; background: var(--rule); }
+.hl-bar i { display: block; height: 100%; background: var(--ink); }
+.hl-bars li.hl-first .hl-bar i { background: var(--red); }
+.hl-d { font-family: var(--mono); font-size: 11.5px; font-weight: 700; }
+.hl-bars li.hl-first .hl-d { color: var(--red); }
+.hl-s { font-family: var(--mono); font-size: 9.5px; color: var(--muted); }
+.hl-five { margin: 6px 0 0; padding-top: 5px; border-top: 1px dashed var(--rule-2); font-size: 13px; line-height: 1.55; color: #2c2820; }
+.hl-five b { font-family: var(--mono); font-weight: 700; }
+.hl-zero { color: var(--red); font-size: 1.15em; }
+.hl-note { margin: 6px 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--muted); line-height: 1.5; }
+
+/* 접어 둔 도장 계산법 — 첫 화면은 입력칸·도장 찍힌 제목 3안이 먼저 */
+.lab-note-wrap { margin: 8px 0 0; font-size: 12px; }
+.lab-note-wrap summary { cursor: pointer; font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.lab-note-wrap[open] summary { color: var(--ink); }
+.lab-note-wrap .lab-note { margin: 6px 0 0; }
+
+/* 주요 조작 칸 터치 높이 40px 이상 — 주제어칸·올릴 곳 칩·유통기한 도장 링크·제목 복사/저장 */
+.kw-row input, .kw-row .btn-line, .btn-line, .btn-solid { min-height: 40px; }
+.ch-chip { min-height: 40px; display: inline-flex; align-items: center; }
+.sug-chip { min-height: 40px; display: inline-flex; align-items: center; }
+.stamp { min-height: 40px; }
+.rbtn { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+.idea-acts button { min-height: 40px; display: inline-flex; align-items: center; border-bottom: 0; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+
 .obit { margin: 0 0 14px; padding: 8px 10px 6px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }
 .obit-k { margin: 0 0 8px; font-size: 13px; line-height: 1.5; color: #2c2820; }
 .obit-k b:not(.death-t) { font-family: var(--mono); color: var(--red); }
@@ -532,6 +563,11 @@ a.stamp-link:hover { color: var(--red); }
 .clock-bars li.on .ck-pct { color: var(--red); }
 .clock-foot { margin: 8px 0 0; padding-top: 6px; border-top: 1px solid var(--rule-2); font-size: 12.5px; line-height: 1.55; color: #3a342a; }
 .clock-foot b { font-family: var(--serif); font-weight: 700; color: var(--red); }
+.cert-half .clock-bars { grid-template-columns: repeat(2, 1fr); gap: 3px 18px; }
+.cert-half .clock-bars li { grid-template-columns: 92px 1fr 48px; grid-template-areas: "w bar pct"; gap: 6px; }
+.cert-half .ck-w { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cert-half .ck-pct { font-size: 11.5px; }
+.clock-note { margin: 4px 0 0; font-family: var(--mono); font-size: 9.5px; color: var(--muted); line-height: 1.5; }
 
 .cert-kicker { margin: 10px 0 6px; font-size: 13px; line-height: 1.5; color: #2c2820; }
 .sim, .twins { margin: 0 0 14px; padding: 8px 10px 8px; border-top: 1px solid var(--rule-2); border-bottom: 1px solid var(--rule-2); }

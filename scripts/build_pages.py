@@ -37,7 +37,7 @@ SANS_R = "/workspace/.local/share/fonts/NanumGothic-Regular.ttf"
 PAPER = (246, 241, 230)
 INK = (23, 21, 15)
 MUTED = (107, 99, 85)
-RED = (200, 65, 43)
+RED = (189, 56, 36)
 RULE = (216, 207, 188)
 
 
@@ -170,7 +170,7 @@ def make_design_page(week):
     import shutil
     d = os.path.join(PUBLIC, "design")
     os.makedirs(d, exist_ok=True)
-    for nm in ("mobile-first.png", "desktop-1280.png", "mobile-life.png", "desktop-life.png", "mobile-bignews.png"):
+    for nm in ("mobile-first.png", "desktop-1280.png", "mobile-life.png", "desktop-life.png", "mobile-bignews.png", "mobile-halflife.png"):
         src = os.path.join(ROOT, "docs", nm)
         if os.path.exists(src):
             shutil.copy(src, os.path.join(d, nm))
@@ -181,7 +181,7 @@ def make_design_page(week):
         resp_css = ""
     sw = [("#f6f1e6", "종이 — 배경", "var(--paper)"), ("#17150f", "잉크 — 본문·선", "var(--ink)"),
           ("#6b6355", "먹회색 — 보조 글", "var(--muted)"), ("#d8cfbc", "규칙선 — 구분", "var(--rule)"),
-          ("#c8412b", "주홍 — 강조·번호·밑줄", "var(--red)")]
+          ("#bd3824", "주홍 — 강조·번호·밑줄", "var(--red)")]
     sw_html = "".join('<div class="ds-sw"><span style="background:%s"></span><b>%s</b><code>%s</code><em>%s</em></div>' % (c, n, c, u) for c, n, u in sw)
     html = """<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -204,13 +204,14 @@ def make_design_page(week):
 <p class="hero-lede">섹션 위 2px 잉크 실선 + 12px 패딩 · 항목 사이 1px <code>#d8cfbc</code> · 카드 모서리 반경 0 · 그림자 없음 · 제목 3안 40px 들여쓰기 + ‘가·나·다’ 26px 원형 번호 + 주홍 밑줄 44×3px · 쪽 여백 18px(480px↓ 14px, 900px↑ 28px) · 본문 폭 1120px.</p>
 <ul class="tlist"><li class="titem"><span class="t-link">매주 월요일 새 측정 주 — 저장한 제목의 문법 변화</span><span class="t-meta">mono 10.5px · 먹회색 · 측정 주 %(week)s (일)</span><span class="t-tags">주홍 11px 문법 태그 — 추천·TOP · 숫자</span></li></ul></section>
 <section class="qs"><p class="kicker">04 — 반응형</p><h2 class="sec-title">반응형 5구간 — 실제 규칙 (public/responsive.css)</h2>
-<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 쪽 여백 14px, 이름판 34px, 제목 3안 18.5px·문법 칩 10.5px — 첫 화면(375×812)에 <b>01 내 제목 짓기</b>(주제어 입력칸 → 사람 검색어(네이버 자동완성) → <b>올릴 곳</b> 칩 → 유통기한 도장을 찍은 제목 3안 가·나·다 → 제목 복사·발행·수명 점검·저장·1면 카드 버튼)가 모두 들어오고, 그 아래로 내 제목 유통기한 → 02 이번 주 1면(사망 곡선 · 문법×올린 곳) → 03 이번 주 인용 제목 수치 → 04 질문별 보기 → 05 1면 카드 → 06 문법 → 07 인용 제목 전체가 이어집니다 · 481~899px 1단 · ≥900px 이름판 58px, <b>제목 3안 3열 나란히</b>(column-gap 26px), 문법 2열, 인용 제목 2열, 1면 발견 3열 · ≥1180px 이름판 66px. 375px·1280px 모두 가로 넘침 없음(<code>scrollWidth = 375 / 1280</code>).</p>
+<p class="hero-lede">≤360px 이름판 30px · ≤480px 1단, 쪽 여백 14px, 이름판 34px, 제목 3안 18.5px·문법 칩 10.5px — 첫 화면(375×812)에 <b>01 내 제목 짓기</b>(주제어 입력칸 → <b>올릴 곳</b> 칩 → 유통기한 도장을 찍은 제목 3안 가·나·다 → 제목 복사·발행·수명 점검·저장·1면 카드 버튼, bottom 807 ≤ 812)가 모두 들어오고, 그 아래로 사람 검색어(네이버 자동완성) → 접어 둔 도장 계산법 → 내 제목 유통기한 → 02 이번 주 1면(뉴스급 발견 · 채널별 제목 반감기 · 사망 곡선 · 문법×올린 곳) → 03 이번 주 인용 제목 수치 → 04 질문별 보기 → 05 1면 카드 → 06 문법 → 07 인용 제목 전체가 이어집니다 · 481~899px 1단 · ≥900px 이름판 58px, <b>제목 3안 3열 나란히</b>(column-gap 26px), 문법 2열, 인용 제목 2열, 1면 발견 3열 · ≥1180px 이름판 66px. <b>9개 폭(320·360·375·390·414·768·1024·1280·1440px) × 4쪽(첫 화면·/life/·/c/·/q/) 실측 = scripts/qa_phone.py</b>: 가로 넘침 0, 주요 조작 칸(주제어칸·다른 3안·올릴 곳 칩·유통기한 도장 링크·제목 복사/저장 버튼) 최소 높이 40px, 글자 대비 최소 4.97:1(본문 16.2:1), 콘솔 오류 0.</p>
 <p class="hero-lede">아래는 배포되는 <a href="/responsive.css">/responsive.css</a> 원문 그대로입니다(스타일은 /styles.css, 반응형만 이 파일 — 모든 페이지가 <code>&lt;link rel="stylesheet" href="/responsive.css"&gt;</code>로 부릅니다).</p>
 <pre style="white-space:pre-wrap;word-break:break-word;background:#fffdf7;border:1px solid #d8cfbc;padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.55">%(css)s</pre>
-<p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #c8412b, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
+<p class="hero-lede">1면 카드: 브라우저 캔버스 1080×1350(4:5) PNG — 종이 #f6f1e6 · 잉크 #17150f · 주홍 #bd3824, 명조 헤드라인(제목 3안 중 고른 것) · 이번 주 수치 4개 · 실제 인용 예 · 이번 주 발견.</p>
 <p class="hero-lede"><b>제목 수명·유통기한 도장</b>: 제목 3안마다 주홍 이중 테두리 도장 <code>.stamp</code>(‘AI 인용 유통기한 · 포털·블로그 / 2027-01-05’, −2° 기울임 · 안쪽 1px 선) + ‘수명 N일 · 1주 생존 XX%% · 등급’ + <b>올릴 곳</b> 가로 스크롤 칩 <code>.ch-chip</code>(선택 = 잉크 바탕에 종이 글자 · 모바일은 오른쪽 페이드) · <b>인용 영수증</b> <code>.receipt</code>(점선 테두리 · 측정 주 · 제목 · 올릴 곳 · 걸린 문법 · 1주 생존 · 예상 수명 · 유통기한 도장 · 올릴 곳별 유통기한 막대 6줄) · <b>내 제목 유통기한</b> <code>.saved</code>(D-Day 배지 · 만료 알림 캘린더 (.ics) 버튼 · 새 측정 주 띠) · 1면 <b>사망 곡선</b> <code>.death</code>(0주 100%% → 1주 → 2주 → 3주 주홍 막대) · 06 문법 행 ‘1주 생존 41.3%% · 수명 11.9일 — 375개 중 155개 생존’ · 수명 검사서 PNG(1080×1350)에 예상 수명과 ‘유통기한’ 도장 · 사람 검색어 줄은 가로 스크롤 칩(1px #b9ad94 테두리)과 ‘10개 중 N개가 AI 인용 문법과 겹침’ 고정폭 수치.</p>
+<p class="hero-lede"><b>채널별 제목 반감기</b>: <code>.halflife</code> — 8개 출처 유형 가로 막대(유튜브·인스타그램 2.2일 → 언론 매체 6.8일 · 전체 평균 3.8일)와 ‘5주 내내 AI가 인용한 제목 48개 중 유튜브·인스타그램 0개’. <code>/life/</code> 에서는 <code>.cert-half</code>(이 채널 제목의 반감기).</p>
 <p class="hero-lede"><b>뉴스급 발견·주간 부고란</b>: 1면 맨 위 <code>.bignews</code>(2px 잉크 테두리 상자 · 주홍 태그 ‘이번 주 뉴스급 발견’ · 명조 27px 한 줄 · 주홍 0개) · <code>.obit</code> 2열 그리드(부고 주홍 제목 vs 장수 초록 제목 · 각 항목 1px 규칙선 · 메타는 고정폭 10px) · <b>제목 생존 확인서</b> <code>/life/</code>: 4칸 숫자 격자 <code>.cert-nums</code> · <b>5주 수명 시계</b> <code>.clock</code>(2px 테두리 상자 · 6칸 막대 · 5주 칸만 주홍) · 한 단어 교체 <code>.sim</code>(+N일 초록/−N일 주홍) · 실제 장수 제목 <code>.twins</code>.</p>
-<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375×812 첫 화면(주제어 입력칸 + 제목 3안)</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면(제목 3안 3열)</a> · <a href="/design/mobile-bignews.png">1면 뉴스급 발견 + 주간 부고란</a> · <a href="/design/mobile-life.png">375 제목 생존 확인서</a> · <a href="/design/desktop-life.png">1280 제목 생존 확인서</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
+<p class="hero-lede">화면 캡처: <a href="/design/mobile-first.png">375×812 첫 화면(주제어 입력칸 + 제목 3안)</a> · <a href="/design/desktop-1280.png">1280×720 첫 화면(제목 3안 3열)</a> · <a href="/design/mobile-bignews.png">1면 뉴스급 발견</a> · <a href="/design/mobile-halflife.png">채널별 제목 반감기</a> · <a href="/design/mobile-life.png">375 제목 생존 확인서</a> · <a href="/design/desktop-life.png">1280 제목 생존 확인서</a> · <a href="/q/">질문 39곳 주소</a> · <a href="/c/">카테고리 622곳 주소</a></p></section>
 <section class="src-links"><p><a href="/">← 앱으로 돌아가기</a> · 데이터 출처: <a href="https://www.genrank.com/ko-kr">GenRank.com</a> 한국어 주간 지수 API v2</p></section></main>
 <footer class="foot"><p class="foot-src">스타일: <a href="/styles.css">/styles.css</a> · 반응형: <a href="/responsive.css">/responsive.css</a> · 데이터 출처: GenRank.com · 측정 주 %(week)s</p></footer>
 </div></body></html>

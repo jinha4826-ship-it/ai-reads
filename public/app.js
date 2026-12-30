@@ -690,6 +690,28 @@
       + '</div>';
   }
 
+  /* ───────────────────────── 채널별 제목 반감기 · 5주 생존 프로필 — lifespan.json halfLife / fiveWeekProfile ───────────────────────── */
+  function halfLifeHTML(l) {
+    var hl = l && l.halfLife; if (!hl || !hl.types) return '';
+    var rows = hl.types.filter(function (t) { return t.halfDays && t.n >= 30; });
+    if (rows.length < 3) return '';
+    var maxD = 0; rows.forEach(function (t) { if (t.halfDays > maxD) maxD = t.halfDays; });
+    var fp = l.fiveWeekProfile || null;
+    var soc = null, med = null;
+    (fp && fp.byType || []).forEach(function (t) { if (t.id === 'social') soc = t; });
+    rows.forEach(function (t) { if (t.id === 'media') med = t; });
+    var bars = rows.map(function (t) {
+      var w = Math.max(6, Math.round(t.halfDays / maxD * 100));
+      return '<li' + (t.id === 'social' ? ' class="hl-first"' : '') + '><span class="hl-name">' + esc(t.label) + '</span><span class="hl-bar"><i style="width:' + w + '%"></i></span><b class="hl-d">' + t.halfDays + '일</b><span class="hl-s">' + t.survPct + '%</span></li>';
+    }).join('');
+    return '<div class="halflife" aria-label="채널별 제목 반감기">'
+      + '<p class="death-h"><b class="death-t">채널별 제목 반감기</b>제목의 절반이 인용 목록에서 사라지는 날 — 유튜브·인스타그램 <b>' + (rows[0] ? rows[0].halfDays : '—') + '일</b> · 포털·블로그 <b>' + (chRow('portal') && chRow('portal').halfDays ? chRow('portal').halfDays : '—') + '일</b>' + (med ? ' · 언론 매체 <b>' + med.halfDays + '일</b>' : '') + ' · 전체 평균 <b>' + hl.pool + '일</b></p>'
+      + '<ol class="hl-bars">' + bars + '</ol>'
+      + (fp && fp.n ? '<p class="hl-five"><b>5주 내내 AI가 인용한 제목 ' + fp.n + '개</b>(' + esc(fp.from) + ' 코호트 ' + fmtN(fp.of) + '개 중 ' + fp.pct + '%) 중 <b class="hl-zero">유튜브·인스타그램 ' + (soc ? soc.n : 0) + '개</b>(코호트 ' + (soc ? soc.baseN : '—') + '개 중 ' + (soc ? soc.basePct : '—') + '%) · 60자 이상 ' + (fp.len60 ? fp.len60.n : 0) + '개 · 첫 주에 AI 답변 2개 이상이 인용 ' + (fp.resp2 ? fp.resp2.pct + '%(전체 ' + fp.resp2.basePct + '%)' : '—') + ' · 3개 이상 ' + (fp.resp3 ? fp.resp3.pct + '%(전체 ' + fp.resp3.basePct + '%)' : '—') + '</p>' : '')
+      + '<p class="hl-note">반감기(일) = 7 × ln 2 ÷ ln(1 ÷ 1주 생존율) — 매주 같은 확률이면 제목의 절반이 사라지는 데 걸리는 날(기하분포 근사) · 출처 유형별 1주 생존율(풀링 ' + fmtN(l.pool ? l.pool.prev : 0) + '개) · 표본 30개 이상 유형만 · 원시값은 아래 ‘API 원시값 보기’ [반감기].</p>'
+      + '</div>';
+  }
+
   function obitHTML(l) {
     var wk = l && l.weekly; if (!wk || !wk.died || !wk.died.length) return '';
     function li(r) {
@@ -758,6 +780,13 @@
       var nw = l.news;
       raw.push('[뉴스급] 도메인별 1주 생존(표본 30개 이상, 풀링 ' + nw.sample + '개) — 전부 0인 도메인: ' + nw.zero.domain + ' ' + nw.zero.kept + '/' + nw.zero.n + ' (' + nw.zero.survPct + '%) · ' + ['blog', 'top', 'youtube', 'instagram'].map(function (k) { return nw[k] ? nw[k].domain + ' ' + nw[k].kept + '/' + nw[k].n + ' (' + nw[k].survPct + '%)' : ''; }).filter(Boolean).join(' · '));
     }
+    if (l.halfLife) {
+      raw.push('[반감기] ' + (l.halfLife.formula || '') + ' — 전체 ' + l.halfLife.pool + '일 · ' + (l.halfLife.types || []).map(function (t) { return t.label + ' ' + t.halfDays + '일 (1주 생존 ' + t.survPct + '%, ' + t.n + '개 중 ' + t.kept + '개)'; }).join(' · '));
+    }
+    if (l.fiveWeekProfile) {
+      var fwp = l.fiveWeekProfile;
+      raw.push('[5주 프로필 ' + fwp.from + '→' + fwp.to + '] 코호트 ' + fwp.of + '개 중 5주 내내 인용 ' + fwp.n + '개 (' + fwp.pct + '%) — 유형 ' + (fwp.byType || []).map(function (t) { return t.label + ' ' + t.n + '/' + fwp.n + ' (' + t.pct + '%, 코호트 ' + t.basePct + '%)'; }).join(' · ') + ' · 문법 ' + (fwp.grammar || []).map(function (g) { return g.label + ' ' + g.pct + '%(코호트 ' + g.basePct + '%)'; }).join(' · ') + ' · 답변 2개 이상 ' + fwp.resp2.pct + '%(코호트 ' + fwp.resp2.basePct + '%) · 3개 이상 ' + fwp.resp3.pct + '%(코호트 ' + fwp.resp3.basePct + '%) · 60자 이상 ' + fwp.len60.n + '개' + '(코호트 ' + fwp.len60.basePct + '%)');
+    }
     if (l.weekly) {
       var wk = l.weekly;
       raw.push('[주간 생사 ' + wk.window.from + '→' + wk.window.to + '] 직전 주 ' + wk.n + ' → 남은 제목 ' + wk.kept + ' (' + wk.survPct + '%) · 사라진 제목 ' + wk.diedN + ' — 모델 예측은 최신 주를 뺀 홀드아웃 모델(model.holdout.coef)로 계산');
@@ -780,6 +809,7 @@
       + '<h2 class="fp-lead">제목에도 <em>유통기한</em>이 있다 — AI가 인용한 제목의 <em>평균 수명</em>은 <span class="fp-big">' + lifeDaysOf(p.survPct) + '일</span></h2>'
       + '<p class="fp-deck">대표 ' + l.categories + '개 카테고리에서 ' + esc((l.weeks || [])[0] || '') + '~' + esc(l.week_start) + ' ' + ((l.weeks || []).length) + '번의 측정 주에 걸쳐 직전 주 인용 제목 <b>' + fmtN(p.prev) + '개</b>를 추적했습니다. 다음 주에도 같은 페이지가 인용 목록에 남은 건 <b>' + fmtN(p.kept) + '개(1주 수명 ' + p.survPct + '%)</b> — 제목 넷 중 셋은 다음 주에 사라집니다. 그 1주 생존율이 매주 같다고 보고 일로 환산하면 <b>평균 수명 ' + lifeDaysOf(p.survPct) + '일</b>입니다(7÷(1−' + (p.survPct / 100).toFixed(3) + '), 근사치). 최신 주(' + esc(l.latestWindow.from) + '→' + esc(l.latestWindow.to) + ')만 보면 ' + fmtN(lt.prev) + '개 중 ' + fmtN(lt.kept) + '개(' + lt.survPct + '%)가 살아남았습니다.' + ((l.index && l.index.length) ? ' <b class="fp-index">주간 제목 수명 지수</b> ' + l.index.map(function (x) { return x.pct + '%'; }).join(' → ') + ' (' + l.index.map(function (x) { return x.from.slice(5).replace('-', '.') + '→' + x.to.slice(5).replace('-', '.') + ' ' + fmtN(x.prev) + '개'; }).join(' · ') + ')' : '') + '</p>'
       + bignewsHTML(l)
+      + halfLifeHTML(l)
       + (function () {
           var dc = l.deathCurve; if (!dc || !dc.cohort || !dc.cohort.points || dc.cohort.points.length < 3) return '';
           var co = dc.cohort, pts = co.points, w1 = pts[1] || {};
@@ -968,7 +998,7 @@
     var SERIF = '"AIC Serif KR","Noto Serif CJK KR","Noto Serif KR","AppleMyungjo","Nanmyeongjo",Batang,Georgia,serif';
     var SANS = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","NanumGothic","Malgun Gothic",system-ui,sans-serif';
     var MONO = '"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace';
-    var PAPER = "#f6f1e6", INK = "#17150f", MUTED = "#6b6355", RULE = "#d8cfbc", RED = "#c8412b", GREEN = "#1f4d3f";
+    var PAPER = "#f6f1e6", INK = "#17150f", MUTED = "#6b6355", RULE = "#d8cfbc", RED = "#bd3824", GREEN = "#1f4d3f";
     function F(w, sz, fam) { ctx.font = w + " " + sz + "px " + fam; }
     var X = 72, CW = W - 144, y = 78;
     function rule(yy, col, lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(X, yy); ctx.lineTo(W - X, yy); ctx.stroke(); }
@@ -1130,7 +1160,7 @@
     var SERIF = '"AIC Serif KR","Noto Serif CJK KR","Noto Serif KR","AppleMyungjo","Nanum Myeongjo",Batang,Georgia,serif';
     var SANS = '"Pretendard","Apple SD Gothic Neo","Noto Sans KR","NanumGothic","Malgun Gothic",system-ui,sans-serif';
     var MONO = '"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace';
-    var PAPER = '#f6f1e6', INK = '#17150f', MUTED = '#6b6355', RULE = '#d8cfbc', RED = '#c8412b';
+    var PAPER = '#f6f1e6', INK = '#17150f', MUTED = '#6b6355', RULE = '#d8cfbc', RED = '#bd3824';
     function F(w, sz, fam) { ctx.font = w + ' ' + sz + 'px ' + fam; }
     function rule(yy, col, lw) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(X, yy); ctx.lineTo(W - X, yy); ctx.stroke(); }
     ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
@@ -1381,13 +1411,14 @@
       var on = x.id === state.channel;
       return '<button type="button" class="ch-chip' + (on ? ' on' : '') + '" data-ch="' + esc(x.id) + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + esc(CH_SHORT[x.id] || x.label) + ' <b>' + x.survPct + '%</b></button>';
     }).join("");
-    var soc = chRow("social"), por = chRow("portal"), com = chDomainHint("community");
+    var soc = chRow("social"), por = chRow("portal"), cur = chRow(state.channel);
     return '<div class="ch-row" id="chRow" role="group" aria-label="올릴 곳 — 어디에 올리나">'
       + '<span class="ch-lead">올릴 곳</span>'
       + '<div class="ch-chips">' + chips + '</div>'
-      + '<p class="ch-note">바꾸면 제목 3안의 유통기한 도장이 다시 찍힙니다'
-      + (soc && por ? ' — 유튜브·인스타 ' + soc.survPct + '% vs 포털·블로그 ' + por.survPct + '%' : '')
-      + (com && com.survPct === 0 ? ' · ' + esc(com.domain) + ' 0%(' + com.n + '개 중 0개)' : '') + '</p>'
+      + '<p class="ch-note">바꾸면 도장 다시 찍힘 · 반감기 '
+      + (cur && cur.halfDays ? cur.halfDays + '일' : '—')
+      + (soc && soc.halfDays ? ' (유튜브·인스타 ' + soc.halfDays + '일)' : '')
+      + (por && !cur ? ' · 포털·블로그 ' + por.survPct + '%' : '') + '</p>'
       + '</div>';
   }
 
@@ -1527,10 +1558,10 @@
       + '<div class="kw-row"><label for="kw">내 글 주제어</label>'
       + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="예: 소개팅 앱">'
       + '<button type="button" class="btn-line" data-act="reroll">다른 3안</button></div>'
-      + '<div id="sug" class="sug" aria-live="polite">' + sugHTML() + '</div>'
       + channelHTML()
       + '<div id="ideas" class="ideas">' + ideasHTML() + '</div>'
-      + '<p class="lab-note">제목 3안은 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. <b>유통기한 도장</b>은 제목의 문법·길이와 고른 <b>올릴 곳</b>을 수명 모델(측정 주 ' + (l && l.weeks ? l.weeks.length : '—') + '개 · 직전 주 제목 ' + (l ? fmtN(l.pool.prev) : '—') + '개로 적합)에 넣어 오늘 발행 기준 예상 수명과 유통기한을 계산한 값입니다. <b>도장을 누르면 그 제목의 <a href="/life/?t=' + encodeURIComponent(state.ideas[0] ? state.ideas[0].title : '') + '" target="_blank" rel="noopener">제목 생존 확인서</a></b>가 열립니다(5주 수명 시계·같은 문법 실제 장수 제목·한 단어 교체안). 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 GenRank.com 응답에서 계산했고, 아래 <b>사람 검색어</b>는 네이버 자동완성의 실제 검색어(GenRank 데이터가 아닌 다른 데이터)입니다.</p>'
+      + '<div id="sug" class="sug" aria-live="polite">' + sugHTML() + '</div>'
+      + '<details class="lab-note-wrap"><summary>도장 계산법 · 제목 3안은 작명 예시입니다</summary><p class="lab-note">제목 3안은 ‘이번 주 인용 제목의 문법’을 조합해 지은 <b>작명 예시</b>입니다. <b>유통기한 도장</b>은 제목의 문법·길이와 고른 <b>올릴 곳</b>을 수명 모델(측정 주 ' + (l && l.weeks ? l.weeks.length : '—') + '개 · 직전 주 제목 ' + (l ? fmtN(l.pool.prev) : '—') + '개로 적합)에 넣어 오늘 발행 기준 예상 수명과 유통기한을 계산한 값입니다. <b>도장을 누르면 그 제목의 <a href="/life/?t=' + encodeURIComponent(state.ideas[0] ? state.ideas[0].title : '') + '" target="_blank" rel="noopener">제목 생존 확인서</a></b>가 열립니다(5주 수명 시계·같은 문법 실제 장수 제목·한 단어 교체안). 문법 개수와 ‘실제 인용 예’(제목을 누르면 펼쳐짐)는 GenRank.com 응답에서 계산했고, 위 <b>사람 검색어</b>는 네이버 자동완성의 실제 검색어(GenRank 데이터가 아닌 다른 데이터)입니다.</p></details>'
       + '<div class="checker"><label for="myTitle">내 제목 인용 영수증 — 제목을 넣으면 유통기한이 찍힙니다</label>'
       + '<input id="myTitle" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 붙여넣어 보세요 — 인용 영수증이 찍힙니다" value="' + esc(state.myTitle || '') + '">'
       + '<div id="checkOut" class="check-out">' + checkOutHTML(state.myTitle || '') + '</div></div>'

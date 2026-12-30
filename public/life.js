@@ -69,6 +69,7 @@
     return "단명형";
   }
   function afterWeeks(p, k) { var v = 1; for (var i = 0; i < k; i++) v *= (p / 100); return v * 100; }
+  function halfDaysOf(p) { return (p && p < 100) ? Math.round(7 * Math.log(2) / Math.log(100 / p) * 10) / 10 : null; }
   function fmtSmall(x) { if (x > 0 && x < 0.01) return "<0.01"; return x >= 10 ? (Math.round(x * 10) / 10).toFixed(1) : x.toFixed(2); }
   function lifeURL(title, ch) { return BASE + "/life/?t=" + encodeURIComponent(String(title || "").trim()) + "&ch=" + encodeURIComponent(ch || state.ch || "portal"); }
 
@@ -157,6 +158,31 @@
       + '<ol class="clock-bars">' + bars + '</ol>'
       + '<p class="clock-foot"><b>5주 뒤에도 AI가 이 제목을 인용하고 있을 확률 ' + fmtSmall(p5) + '%</b> — ' + (p5 >= 0.1 ? '같은 조건 제목 1,000개 중 약 ' + Math.round(p5 * 10) + '개' : '같은 조건 제목 10,000개 중 약 ' + (Math.round(p5 * 100 * 10) / 10) + '개') + '. '
       + '1주 생존율은 실측(측정 주 ' + ((l && l.weeks) || []).length + '개 · 직전 주 인용 제목 ' + fmtN(pool.prev) + '개 중 ' + fmtN(pool.kept) + '개 = ' + pool.survPct + '% 생존)이고, 2~5주 값은 매주 같은 확률이 유지된다고 본 기하분포 근사입니다.</p>'
+      + '</div>';
+  }
+
+  function halfHTML(chR) {
+    var l = life(); var hl = l && l.halfLife; if (!hl || !hl.types) return '';
+    var rows = hl.types.filter(function (t) { return t.halfDays && t.n >= 30; });
+    if (rows.length < 3) return '';
+    var cur = chR || {};
+    var fp = l.fiveWeekProfile || null;
+    var soc = null, med = null, curT = null, cmp = null;
+    (fp && fp.byType || []).forEach(function (t) { if (t.id === 'social') soc = t; if (t.id === state.ch) curT = t; });
+    (fp && fp.grammar || []).forEach(function (g) { if (g.id === 'cmp') cmp = g; });
+    var socH = null, medH = null;
+    rows.forEach(function (t) { if (t.id === 'social') socH = t; if (t.id === 'media') medH = t; });
+    var maxD = 0; rows.forEach(function (t) { if (t.halfDays > maxD) maxD = t.halfDays; });
+    var bars = rows.map(function (t) {
+      var w = Math.max(6, Math.round(t.halfDays / maxD * 100));
+      return '<li' + (t.id === state.ch ? ' class="on"' : '') + '><span class="ck-w">' + esc(t.label) + '</span><span class="ck-bar"><i style="width:' + w + '%"></i></span><b class="ck-pct">' + t.halfDays + '일</b></li>';
+    }).join('');
+    return '<div class="clock cert-half" aria-label="채널별 제목 반감기">'
+      + '<p class="clock-h"><b class="death-t">이 채널 제목의 반감기</b>' + esc(chLabel(state.ch)) + ' 제목은 절반이 <b>' + (cur.halfDays != null ? cur.halfDays + '일' : '—') + '</b> 만에 AI 인용 목록에서 사라진다 — 전체 평균 ' + hl.pool + '일'
+      + (medH ? ' · 언론 매체 ' + medH.halfDays + '일' : '') + (socH ? ' · 유튜브·인스타그램 ' + socH.halfDays + '일' : '') + '</p>'
+      + '<ol class="clock-bars">' + bars + '</ol>'
+      + (fp && fp.n ? '<p class="clock-foot"><b>5주 내내 AI가 인용한 제목 ' + fp.n + '개(' + esc(fp.from) + ' 코호트 ' + fmtN(fp.of) + '개 중 ' + fp.pct + '%) 중 ' + esc(chLabel(state.ch)) + ' ' + (curT ? curT.n + '개' : '—') + (state.ch !== 'social' && soc ? ' · 유튜브·인스타그램 0개(코호트 ' + soc.baseN + '개 중 ' + soc.basePct + '%)' : '') + '</b> — 5주 장수 ' + fp.n + '개 중 첫 주에 AI 답변 2개 이상이 인용 ' + (fp.resp2 ? fp.resp2.pct + '%(전체 ' + fp.resp2.basePct + '%)' : '—') + ' · 60자 이상 ' + (fp.len60 ? fp.len60.n : 0) + '개 · 비교·차이 ' + (cmp ? cmp.pct + '%(전체 ' + cmp.basePct + '%)' : '—') + '.</p>' : '')
+      + '<p class="clock-note">반감기(일) = 7 × ln 2 ÷ ln(1 ÷ 1주 생존율) — 매주 같은 확률이면 제목의 절반이 사라지는 데 걸리는 날(기하분포 근사) · 표본 30개 이상 유형만.</p>'
       + '</div>';
   }
 
@@ -251,7 +277,7 @@
     return '<section class="cert-head" aria-label="제목 생존 확인서">'
       + '<p class="kicker">01 — 제목 생존 확인서 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com 한국어 주간 지수 API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적</span></p>'
       + '<h1 class="cert-title">' + esc(t) + '</h1>'
-      + '<p class="cert-sub">올릴 곳 <b>' + esc(chR ? chR.label : chLabel(state.ch)) + '</b> <span>' + (chR ? chR.survPct + '%(' + fmtN(chR.n) + '개 중 ' + fmtN(chR.kept) + '개 · ' + lifeDaysOf(chR.survPct) + '일)' : '') + '</span> · 길이 ' + t.length + '자</p>'
+      + '<p class="cert-sub">올릴 곳 <b>' + esc(chR ? chR.label : chLabel(state.ch)) + '</b> <span>' + (chR ? chR.survPct + '%(' + fmtN(chR.n) + '개 중 ' + fmtN(chR.kept) + '개 · ' + lifeDaysOf(chR.survPct) + '일)' + (chR.halfDays != null ? ' · 반감기 ' + chR.halfDays + '일' : '') : '') + '</span> · 길이 ' + t.length + '자</p>'
       + '<p class="cert-gram"><span class="gram-lead-s">걸린 문법</span> ' + (chips || '<span class="gchip">문법 없음</span>') + '</p>'
       + channelChips()
       + '<dl class="cert-nums">'
@@ -262,6 +288,7 @@
       + '</dl>'
       + '</section>'
       + clockHTML(p)
+      + halfHTML(chR)
       + simHTML(t, p)
       + twinsHTML(t)
       + shareHTML(t, p)
