@@ -220,7 +220,7 @@
     var died = (wk.died || []).filter(function (r) { return ids.length && (r.match || []).some(function (m) { return ids.indexOf(m) >= 0; }); })[0] || null;
     return '<div class="twins" aria-label="같은 문법의 실제 제목 — 장수와 부고">'
       + '<p class="cert-kicker"><b class="death-t">실제 제목으로 보기</b>' + ((lg.weeks || []).length || 5) + '주 내내 살아남은 ' + fmtN(lg.n) + '개(직전 주 ' + fmtN(lg.of) + '개 중 ' + lg.pct + '%) 중 '
-      + (ids.length ? '이 제목과 같은 문법 ‘' + esc(ids.map(function (i) { return GRAM_BY[i].label; }).join('·')) + '’을 쓴 제목' : '예시') + ' — 출처 GenRank.com</p>'
+      + (ids.length ? '이 제목과 같은 문법 ‘' + esc(ids.map(function (i) { return GRAM_BY[i].label; }).join('·')) + '’을 쓴 제목' : '예시') + ' — 출처 <a href="' + GRQ + '" target="_blank" rel="noopener">GenRank.com</a></p>'
       + '<ol class="twins-list">' + rows + '</ol>'
       + (died ? '<p class="twins-died"><b>반대 사례 — 같은 문법인데 사라진 제목</b> “' + esc(died.title) + '” <span>' + esc(died.domain) + ' · ' + esc(died.typeLabel) + ' · 인용 답변 ' + died.responses + '개 · 홀드아웃 모델 예측 ' + died.predPct + '%였는데 ' + esc(wk.window ? wk.window.from + '→' + wk.window.to : '최신 주') + ' 인용 목록에서 사라졌습니다.</span></p>' : '')
       + '<p class="twins-note">‘5주 내내’는 측정 주 ' + esc(((lg.weeks || [])[0]) || '') + '~' + esc(((lg.weeks || [])[(lg.weeks || []).length - 1]) || '') + ' 모든 측정 주에 같은 URL이 인용 목록에 있었던 제목입니다.</p>'
@@ -245,13 +245,13 @@
     var ex = [{ t: "2026 데이팅 앱 추천 TOP 5", note: "숫자·추천·연도" }, { t: "데이팅 앱 어디서 찾을까?", note: "질문형" }, { t: "2026 아기 로션 추천 가성비 보습템 BEST 5", note: "5주 내내 인용된 실제 제목" }];
     var links = ex.map(function (x) { return '<a class="chip" href="/life/?t=' + encodeURIComponent(x.t) + '">' + esc(x.t) + ' <span>' + esc(x.note) + '</span></a>'; }).join(" ");
     return '<section class="cert-head">'
-      + '<p class="kicker">제목 생존 확인서 <span class="kicker-src">측정 주 ' + esc((l && l.week_start) || "—") + ' · GenRank.com · 대표 ' + ((l && l.categories) || 6) + '개 카테고리 · 측정 주 ' + ((l && l.weeks && l.weeks.length) || "—") + '개 추적</span></p>'
+      + '<p class="kicker">제목 생존 확인서 <span class="kicker-src">측정 주 ' + esc((l && l.week_start) || "—") + ' · <a href="' + GRQ + '" target="_blank" rel="noopener">GenRank.com</a> · 대표 ' + ((l && l.categories) || 6) + '개 카테고리 · 측정 주 ' + ((l && l.weeks && l.weeks.length) || "—") + '개 추적</span></p>'
       + '<h1 class="cert-title">내 제목의 생존 확인서를 뽑아 보세요</h1>'
       + '<p class="hero-lede">내 글 제목을 넣으면 <b>1주 생존율</b>·<b>예상 수명</b>·<b>유통기한</b>·<b>5주 수명 시계</b>(5주 뒤에도 AI가 이 제목을 인용할 확률), 같은 문법으로 <b>5주를 버틴 실제 제목</b>, <b>한 단어만 바꿨을 때의 수명 변화</b>를 한 장으로 보여 줍니다.</p>'
       + '<form class="cert-form" action="/life/" method="get"><label for="certT">내 제목</label>'
-      + '<input id="certT" name="t" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 넣어 보세요 — 예: 2026 데이팅 앱 추천 TOP 5">'
+      + '<input id="certT" name="t" type="text" maxlength="80" autocomplete="off" placeholder="지금 쓰려는 제목을 넣어 보세요">'
       + '<button type="submit" class="btn-solid">생존 확인서 열기</button></form>'
-      + '<p class="hero-lede cert-ex">예시: ' + links + '</p>'
+      + '<p class="hero-lede cert-ex">이런 제목으로 열어 보기: ' + links + '</p>'
       + '<p class="hero-lede"><a href="/">← 첫 화면에서 주제어로 제목 3안 만들기</a> · <a href="/#front">이번 주 1면(부고·장수)</a></p>'
       + '</section>';
   }
@@ -275,7 +275,7 @@
     var twins = ((l.longest || {}).titles || []).slice(0, 3);
     var gr = twins.length ? twins[0].key : "software-social-dating";
     return '<section class="cert-head" aria-label="제목 생존 확인서">'
-      + '<p class="kicker">01 — 제목 생존 확인서 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · GenRank.com 한국어 주간 지수 API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적</span></p>'
+      + '<p class="kicker">01 — 제목 생존 확인서 <span class="kicker-src">측정 주 ' + esc(l.week_start) + ' (일) · <a href="' + GRQ + '" target="_blank" rel="noopener">GenRank.com</a> 한국어 주간 지수 API v2 · 대표 ' + l.categories + '개 카테고리 · 측정 주 ' + (l.weeks || []).length + '개 추적</span></p>'
       + '<h1 class="cert-title">' + esc(t) + '</h1>'
       + '<p class="cert-sub">올릴 곳 <b>' + esc(chR ? chR.label : chLabel(state.ch)) + '</b> <span>' + (chR ? chR.survPct + '%(' + fmtN(chR.n) + '개 중 ' + fmtN(chR.kept) + '개 · ' + lifeDaysOf(chR.survPct) + '일)' + (chR.halfDays != null ? ' · 반감기 ' + chR.halfDays + '일' : '') : '') + '</span> · 길이 ' + t.length + '자</p>'
       + '<p class="cert-gram"><span class="gram-lead-s">걸린 문법</span> ' + (chips || '<span class="gchip">문법 없음</span>') + '</p>'

@@ -598,7 +598,7 @@
     var method = (snap && snap.citations && snap.citations.meta && snap.citations.meta.methodology_version) || meta.methodology_version || "";
     var qn = snap && snap.questions && snap.questions.total != null ? snap.questions.total : (snap && snap.questions ? (snap.questions.questions || []).length : null);
     var nm = nextMeasure();
-    $("weekline").innerHTML = '출처: <b>GenRank.com</b> · 측정 주 <b>' + esc(week) + ' (일)</b>' + '<span class="wl-opt">' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST' + '</span>'
+    $("weekline").innerHTML = '출처: <a class="week-src" href="' + GRQ + '" target="_blank" rel="noopener"><b>GenRank.com</b></a> · 측정 주 <b>' + esc(week) + ' (일)</b>' + '<span class="wl-opt">' + (method ? ' · 방법론 v' + esc(method) : '') + (qn != null ? ' · 질문 ' + qn + '개' : '') + ' · 완료 ' + esc(fmtKST(latest.completed_at)) + ' KST' + '</span>'
       + ' · <span class="week-next">다음 새 측정 주 ' + esc(nm.iso) + '까지 D-' + nm.d + '</span>'
       + '<span class="wl-opt"> · <a class="week-feed" href="webcal://ai-reads.pages.dev/feed.ics">주간 수명 알림 구독</a></span>'
       + '<span class="wl-opt"> · <a class="week-feed" href="https://github.com/jinha4826-ship-it/ai-reads/blob/main/.github/workflows/snapshot.yml" target="_blank" rel="noopener">매주 월요일 09:10 자동 갱신(snapshot.yml) ↗</a></span>';
@@ -621,7 +621,7 @@
     return '<nav class="picker" id="picker" aria-label="카테고리 바꾸기">'
       + '<p class="picker-kicker">카테고리 바꾸기 — 대표 6개 · 지금 <b>' + esc(cur) + '</b> · 622개 검색</p>'
       + '<div class="chips" id="repChips">' + chips + '</div>'
-      + '<div class="search"><input id="catSearch" type="search" placeholder="622개 카테고리 검색 (예: 카페)" aria-label="카테고리 검색" autocomplete="off">'
+      + '<div class="search"><input id="catSearch" type="search" placeholder="622개 카테고리 이름으로 검색" aria-label="카테고리 검색" autocomplete="off">'
       + '<div id="searchResults" class="search-results" role="listbox"></div></div>'
       + '</nav>';
   }
@@ -708,7 +708,7 @@
       + '<p class="death-h"><b class="death-t">채널별 제목 반감기</b>제목의 절반이 인용 목록에서 사라지는 날 — 유튜브·인스타그램 <b>' + (rows[0] ? rows[0].halfDays : '—') + '일</b> · 포털·블로그 <b>' + (chRow('portal') && chRow('portal').halfDays ? chRow('portal').halfDays : '—') + '일</b>' + (med ? ' · 언론 매체 <b>' + med.halfDays + '일</b>' : '') + ' · 전체 평균 <b>' + hl.pool + '일</b></p>'
       + '<ol class="hl-bars">' + bars + '</ol>'
       + (fp && fp.n ? '<p class="hl-five"><b>5주 내내 AI가 인용한 제목 ' + fp.n + '개</b>(' + esc(fp.from) + ' 코호트 ' + fmtN(fp.of) + '개 중 ' + fp.pct + '%) 중 <b class="hl-zero">유튜브·인스타그램 ' + (soc ? soc.n : 0) + '개</b>(코호트 ' + (soc ? soc.baseN : '—') + '개 중 ' + (soc ? soc.basePct : '—') + '%) · 60자 이상 ' + (fp.len60 ? fp.len60.n : 0) + '개 · 첫 주에 AI 답변 2개 이상이 인용 ' + (fp.resp2 ? fp.resp2.pct + '%(전체 ' + fp.resp2.basePct + '%)' : '—') + ' · 3개 이상 ' + (fp.resp3 ? fp.resp3.pct + '%(전체 ' + fp.resp3.basePct + '%)' : '—') + '</p>' : '')
-      + '<p class="hl-note">반감기(일) = 7 × ln 2 ÷ ln(1 ÷ 1주 생존율) — 매주 같은 확률이면 제목의 절반이 사라지는 데 걸리는 날(기하분포 근사) · 출처 유형별 1주 생존율(풀링 ' + fmtN(l.pool ? l.pool.prev : 0) + '개) · 표본 30개 이상 유형만 · 원시값은 아래 ‘API 원시값 보기’ [반감기].</p>'
+      + '<p class="hl-note">반감기(일) = 7 × ln 2 ÷ ln(1 ÷ 1주 생존율) — 매주 같은 확률이면 제목의 절반이 사라지는 데 걸리는 날(기하분포 근사) · 출처 유형별 1주 생존율(풀링 ' + fmtN(l.pool ? l.pool.prev : 0) + '개) · 표본 30개 이상 유형만 · 원시값은 아래 ‘API 원시값 보기’ [반감기] · <a href="' + GRQ + '" target="_blank" rel="noopener">GenRank.com 한국어 지수 ↗</a>.</p>'
       + '</div>';
   }
 
@@ -1418,7 +1418,8 @@
       + '<p class="ch-note">바꾸면 도장 다시 찍힘 · 반감기 '
       + (cur && cur.halfDays ? cur.halfDays + '일' : '—')
       + (soc && soc.halfDays ? ' (유튜브·인스타 ' + soc.halfDays + '일)' : '')
-      + (por && !cur ? ' · 포털·블로그 ' + por.survPct + '%' : '') + '</p>'
+      + (por && !cur ? ' · 포털·블로그 ' + por.survPct + '%' : '')
+      + ' · <a class="ch-src" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com 에디션 ↗</a></p>'
       + '</div>';
   }
 
@@ -1438,7 +1439,7 @@
         + '<h3 class="idea-title">' + esc(it.title) + '</h3>'
         + '<div class="stamp-row">' + stampHTML(lp, { ch: ch, href: lifeURL(it.title, ch) }) + '</div>'
         + '<p class="idea-gram">' + (it.sug ? '<span class="gchip sug-badge">사람 검색어 결합</span>' : '') + '<span class="gram-lead">이 제목의 문법 · 인용 제목 ' + total + '개 중</span>' + gram + '</p>'
-        + (ex ? '<details class="idea-ex"><summary><span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></blockquote></details>' : '')
+        + (ex ? '<details class="idea-ex"><summary><span class="ex-lead">실제 인용 예</span> “' + esc(ex.title) + '”</summary><blockquote>“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + ' · <a href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com ↗</a></cite></blockquote></details>' : '')
         + '<div class="idea-acts">'
         + '<button type="button" data-act="copy" data-i="' + i + '">제목 복사</button>'
         + '<button type="button" data-act="ics" data-i="' + i + '">발행·수명 점검 (.ics)</button>'
@@ -1503,7 +1504,7 @@
     }).join('');
     var todayK = shortDate(new Date(Date.now() + 9 * 3600 * 1000).toISOString());
     var out = '<div class="receipt" aria-label="AI 인용 영수증">'
-      + '<p class="rc-h"><b>AI 인용 영수증</b><span>측정 주 ' + esc(l.week_start) + ' · 직전 주 제목 ' + fmtN(l.pool.prev) + '개 추적 · 출처: GenRank.com</span></p>'
+      + '<p class="rc-h"><b>AI 인용 영수증</b><span>측정 주 ' + esc(l.week_start) + ' · 직전 주 제목 ' + fmtN(l.pool.prev) + '개 추적 · 출처: <a href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com ‘' + esc(state.snap && state.snap.name ? state.snap.name : state.key) + '’ 에디션 ↗</a></span></p>'
       + '<dl class="rc-rows">'
       + '<div><dt>제목</dt><dd class="rc-title">“' + esc(t) + '”</dd></div>'
       + '<div><dt>올릴 곳</dt><dd><b>' + esc(cr ? cr.label : chLabel(ch)) + '</b> <span class="rc-dim">' + (cr ? cr.survPct + '%(' + fmtN(cr.n) + '개 중 ' + fmtN(cr.kept) + '개 · ' + lifeDaysOf(cr.survPct) + '일)' : '') + '</span></dd></div>'
@@ -1556,7 +1557,7 @@
       + '<p class="kicker">01 — 내 제목 짓기 <span class="kicker-src">' + esc(state.snap && state.snap.name ? state.snap.name : '') + ' · 측정 주 ' + esc(state.snap && state.snap.week_start ? state.snap.week_start : '') + '</span></p>'
       + '<h2 class="sec-title">주제어 넣으면 <em class="accent">유통기한 도장</em> 찍은 제목 3안</h2>'
       + '<div class="kw-row"><label for="kw">내 글 주제어</label>'
-      + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="예: 소개팅 앱">'
+      + '<input id="kw" type="text" maxlength="30" autocomplete="off" value="' + esc(state.kw) + '" placeholder="제목 지을 주제어를 적으세요">'
       + '<button type="button" class="btn-line" data-act="reroll">다른 3안</button></div>'
       + channelHTML()
       + '<div id="ideas" class="ideas">' + ideasHTML() + '</div>'
@@ -1583,12 +1584,13 @@
         + '<span class="gl-bar"><i style="width:' + w + '%"></i></span>'
         + '<span class="gl-pct">' + w + '%</span>'
         + (gs ? '<span class="gl-life">1주 생존 <b>' + gs.survPct + '%</b> · 수명 <b>' + lifeDaysOf(gs.survPct) + '일</b><em>' + fmtN(gs.n) + '개 중 ' + fmtN(gs.kept) + '개 생존 · 최신 주 ' + gs.latestSurvPct + '%</em></span>' : '')
-        + (ex ? '<span class="gl-ex">“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + '</cite></span>' : '')
+        + (ex ? '<span class="gl-ex">“' + esc(ex.title) + '”<cite>' + esc(ex.domain) + ' · 인용 답변 ' + ex.responses + ' · <a href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com ↗</a></cite></span>' : '')
         + '</li>';
     }).join('');
     return '<section class="gram" id="gram">'
       + '<p class="kicker">06 — 이번 주 인용 제목의 문법과 1주 수명</p>'
       + '<h2 class="sec-title">인용 제목 ' + total + '개가 쓰는 문법과 1주 생존율 <span class="sec-sub">제목 하나가 여러 문법에 걸칠 수 있습니다 · 생존율은 같은 URL이 다음 주 인용 목록에도 있던 비율(측정 주 4개 추적) · 분모는 제목 있는 인용 페이지 ' + total + '개</span></h2>'
+      + '<p class="sec-src"><a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com ‘' + esc(state.snap && state.snap.name ? state.snap.name : state.key) + '’ 에디션에서 이번 주 인용 제목 원본 보기 ↗</a></p>'
       + '<ol class="gram-list">' + rows + '</ol>'
       + (function () { var L = life(); var bt2 = (L && L.byType) || []; if (bt2.length < 2) return ''; return '<p class="type-life"><b>어디에 올린 제목이 오래 사나 — 출처 유형별 1주 생존율</b> ' + bt2.slice().sort(function (a, b) { return b.survPct - a.survPct; }).map(function (x) { return esc(x.label) + ' <b>' + x.survPct + '%</b>(' + fmtN(x.n) + '개 중 ' + fmtN(x.kept) + '개 · ' + lifeDaysOf(x.survPct) + '일)'; }).join(' · ') + ' — citations domains[].type 기준 · 풀링 ' + fmtN((L.pool || {}).prev || 0) + '개 · 유튜브 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'youtube.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + ' · 인스타그램 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'instagram.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + ' · 네이버 카페 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'cafe.naver.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + ' · 네이버 블로그 ' + (function () { var y = (L.topDomains || []).filter(function (d) { return d.domain === 'blog.naver.com'; })[0]; return y ? y.survPct + '%(' + y.n + '개 중 ' + y.kept + '개)' : ''; })() + '.</p>'; })()
       + hallHTML() + '</section>';
@@ -1660,6 +1662,7 @@
     return '<section class="titles" id="titles">'
       + '<p class="kicker">07 — 인용 제목 전체</p>'
       + '<h2 class="sec-title">이번 주 6개 AI가 실제로 인용한 글 제목 ' + total + '개 <span class="sec-sub">제목을 누르면 원문이 열립니다 · 상위 50개 인용 도메인의 페이지 기준</span></h2>'
+      + '<p class="sec-src"><a class="cat-link" href="' + GRQ + '/c/' + esc(state.key) + '" target="_blank" rel="noopener">GenRank.com ‘' + esc(state.snap && state.snap.name ? state.snap.name : state.key) + '’ 에디션에서 이번 주 인용 제목 원본 보기 ↗</a></p>'
       + '<div class="chips tfilter">' + chips + '</div>'
       + '<ol class="tlist">' + items + '</ol>'
       + (list.length ? '' : '<p class="q-note">이 문법에 해당하는 제목이 이번 주에는 없습니다.</p>')
@@ -1812,7 +1815,7 @@
     var cats = (BOOT && BOOT.cats) || [];
     var hits = cats.filter(function (c) { return (c.name || "").toLowerCase().indexOf(q) >= 0 || (c.name_en || "").toLowerCase().indexOf(q) >= 0 || (c.key || "").indexOf(q) >= 0; }).slice(0, 8);
     box.classList.add("on");
-    if (!hits.length) { box.innerHTML = '<p class="sr-empty">검색 결과가 없습니다 — 다른 낱말로 찾아보세요 (예: 카페, 치과, 은행).</p>'; return; }
+    if (!hits.length) { box.innerHTML = '<p class="sr-empty">검색 결과가 없습니다 — 다른 낱말로 찾아보세요.</p>'; return; }
     box.innerHTML = hits.map(function (c) {
       return '<button type="button" role="option" data-cat="' + esc(c.key) + '">' + esc(c.name) + '<span>' + (c.questions || 0) + '개 질문' + (c.questions ? '' : ' · 측정 전') + '</span></button>';
     }).join("");
